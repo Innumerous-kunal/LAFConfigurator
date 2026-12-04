@@ -1,0 +1,64 @@
+{
+  "//": "Standard vial catalogue. Edit this file to add, remove or correct a vial - no code change, no rebuild of the list.",
+  "//Source": "Values taken from the 'Vial selection logic' sheet (MRC-LR), rows 5-8: Body diameter / Neck diameter / Total height / Shoulder height. Millimetres.",
+  "//Type": "The sheet's M / T columns: M = Moulded, T = Tubular. A size can have BOTH, with different dimensions (10, 20, 30 ml) - each is its own entry.",
+  "//Models": "Machine models offering this size. Omit or leave empty for all models. 250 ml is not offered on 400H.",
+  "//TODO": "7.5 ml has NO dimensions in the sheet (columns F and G are empty). It is listed here so the size still appears in the drop-down; fill in the four values when the client supplies them.",
+
+  "Vials": [
+    { "Size": "2 ml",   "Type": "Tubular", "BodyDia": 16.0, "NeckDia": 13.0, "ShoulderHeight": 23.0, "TotalHeight": 33.5 },
+
+    { "Size": "5 ml",   "Type": "Tubular", "BodyDia": 24.0, "NeckDia": 20.0, "ShoulderHeight": 26.7, "TotalHeight": 37.5 },
+
+    { "Size": "7.5 ml", "Type": "Moulded", "BodyDia": null, "NeckDia": null, "ShoulderHeight": null, "TotalHeight": null },
+
+    { "Size": "10 ml",  "Type": "Moulded", "BodyDia": 24.5, "NeckDia": 20.0, "ShoulderHeight": 36.0, "TotalHeight": 51.0 },
+    { "Size": "10 ml",  "Type": "Tubular", "BodyDia": 24.0, "NeckDia": 20.0, "ShoulderHeight": 30.8, "TotalHeight": 45.0 },
+
+    { "Size": "15 ml",  "Type": "Moulded", "BodyDia": 25.5, "NeckDia": 20.0, "ShoulderHeight": 44.0, "TotalHeight": 57.5 },
+
+    { "Size": "20 ml",  "Type": "Moulded", "BodyDia": 32.0, "NeckDia": 20.0, "ShoulderHeight": 37.0, "TotalHeight": 57.5 },
+    { "Size": "20 ml",  "Type": "Tubular", "BodyDia": 30.0, "NeckDia": 20.0, "ShoulderHeight": 36.5, "TotalHeight": 55.0 },
+
+    { "Size": "30 ml",  "Type": "Moulded", "BodyDia": 38.0, "NeckDia": 20.0, "ShoulderHeight": 39.5, "TotalHeight": 61.5 },
+    { "Size": "30 ml",  "Type": "Tubular", "BodyDia": 29.9, "NeckDia": 20.0, "ShoulderHeight": 55.1, "TotalHeight": 75.0 },
+
+    { "Size": "50 ml",  "Type": "Moulded", "BodyDia": 44.1, "NeckDia": 20.0, "ShoulderHeight": 47.8, "TotalHeight": 73.0 },
+
+    { "Size": "100 ml", "Type": "Moulded", "BodyDia": 52.8, "NeckDia": 20.0, "ShoulderHeight": 63.2, "TotalHeight": 97.1 },
+
+    { "Size": "250 ml", "Type": "Moulded", "BodyDia": 66.8, "NeckDia": 29.5, "ShoulderHeight": 85.0, "TotalHeight": 135.0, "Models": [ "120H", "250H" ] }
+  ],
+
+  "//Grippers": "'Vial selection logic' rows 10-12, transposed. Which gripper a vial needs depends on BOTH the size and the machine model. The value is the code in column N of the 'Grippers' sheet - match it there to get the part. Moulded and Tubular always share a value, so this is keyed by size alone.",
+  "//Dash": "'-' means the combination is NOT offered: no gripper/nozzle exists for that vial on that model. Flag it in the log and carry on; do not substitute a neighbouring size.",
+  "//Neck": "The gripper code ends in the neck diameter it serves: '1320' = 13 mm and 20 mm necks, '32' = 32 mm neck. Only 250 ml (neck 29.5) uses the 32 variant.",
+
+  "GrippersBySize": {
+    "2 ml":   { "120H": "20x2x1320", "250H": "20x3x1320", "400H": "20x4x1320" },
+    "5 ml":   { "120H": "20x2x1320", "250H": "20x3x1320", "400H": "20x4x1320" },
+    "7.5 ml": { "120H": "20x2x1320", "250H": "20x3x1320", "400H": "20x4x1320" },
+    "10 ml":  { "120H": "20x2x1320", "250H": "20x3x1320", "400H": "20x4x1320" },
+    "15 ml":  { "120H": "20x2x1320", "250H": "20x3x1320", "400H": "20x3x1320" },
+    "20 ml":  { "120H": "20x2x1320", "250H": "20x3x1320", "400H": "20x3x1320" },
+    "30 ml":  { "120H": "20x2x1320", "250H": "20x3x1320", "400H": "20x3x1320" },
+    "50 ml":  { "120H": "20x1x1320", "250H": "20x1x1320", "400H": "20x1x1320" },
+    "100 ml": { "120H": "20x1x1320", "250H": "20x1x1320", "400H": "20x1x1320" },
+    "250 ml": { "120H": "20x1x1320", "250H": "20x1x1320", "400H": "20x1x1320" }
+  },
+
+  "//Nozzles": "'Vial selection logic' rows 14-16, transposed. The value is matched against column N of the 'Spray nozzle' sheet, together with the model against column M. Note the 400H band boundary differs from the gripper one: the 400H nozzle stays 20x4 all the way to 30 ml while its gripper drops to 20x3 at 15 ml. That asymmetry is what the sheet says - it is not a transcription slip.",
+
+  "NozzlesBySize": {
+    "2 ml":   { "120H": "20x2", "250H": "20x3", "400H": "20x4" },
+    "5 ml":   { "120H": "20x2", "250H": "20x3", "400H": "20x4" },
+    "7.5 ml": { "120H": "20x2", "250H": "20x3", "400H": "20x4" },
+    "10 ml":  { "120H": "20x2", "250H": "20x3", "400H": "20x4" },
+    "15 ml":  { "120H": "20x2", "250H": "20x3", "400H": "20x4" },
+    "20 ml":  { "120H": "20x2", "250H": "20x3", "400H": "20x4" },
+    "30 ml":  { "120H": "20x2", "250H": "20x3", "400H": "20x4" },
+    "50 ml":  { "120H": "20x1", "250H": "20x1", "400H": "20x1" },
+    "100 ml": { "120H": "20x1", "250H": "20x1", "400H": "20x1" },
+    "250 ml": { "120H": "20x1", "250H": "20x1", "400H": "20x1" }
+  }
+}

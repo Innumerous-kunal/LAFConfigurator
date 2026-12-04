@@ -1,0 +1,428 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{04BBA0B6-B84F-49B7-82D7-7160AA8F9305}</ProjectGuid>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>LAFConfigurator</RootNamespace>
+    <AssemblyName>LAFConfigurator</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+    <ProjectTypeGuids>{60dc8134-eba5-43b8-bcc9-bb4bc16c2548};{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</ProjectTypeGuids>
+    <WarningLevel>4</WarningLevel>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <Deterministic>true</Deterministic>
+    <!-- Never run 32-bit: PDM's SOLIDWORKS file-format plugin is 64-bit only
+         and loads in-process at check-in; a 32-bit host fails with
+         0x80040245 "component missing" / 0x80040229 "format not recognized".
+         (AnyCPU WinExe defaults Prefer32Bit to true when this is absent.) -->
+    <Prefer32Bit>false</Prefer32Bit>
+    <NuGetPackageImportStamp>
+    </NuGetPackageImportStamp>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <!--
+    Auto-detect SOLIDWORKS PDM. When the interop DLL exists on this machine the
+    PDM compile symbol is defined, PdmService and the EPDM references are compiled
+    in, and the app runs with PDM. On a machine without PDM the DLL is absent, the
+    symbol stays undefined, PdmService/EPDM are excluded, and the offline stub runs.
+    Must come after the Debug/Release groups so it appends to DefineConstants.
+  -->
+  <PropertyGroup>
+    <!--
+      The EPDM interop DLL lives in DIFFERENT folders across PDM installs
+      ("...\SOLIDWORKS PDM\..." vs "...\SOLIDWORKS Corp\SOLIDWORKS PDM\..."). Probe every
+      known location and pick the first that exists, so the PDM build is detected wherever
+      the DLL actually is. If NONE match, HasPdm stays unset and the offline stub is built
+      (the log then says "No-PDM build" and all numbers are local DBG... placeholders).
+      Override on the command line with /p:PdmInteropDll=<full path> if it is somewhere else.
+    -->
+    <PdmInteropDll Condition="'$(PdmInteropDll)' == '' And Exists('C:\Program Files\SOLIDWORKS PDM\EPDM.Interop.epdm.dll')">C:\Program Files\SOLIDWORKS PDM\EPDM.Interop.epdm.dll</PdmInteropDll>
+    <PdmInteropDll Condition="'$(PdmInteropDll)' == '' And Exists('C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS PDM\EPDM.Interop.epdm.dll')">C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS PDM\EPDM.Interop.epdm.dll</PdmInteropDll>
+    <HasPdm Condition="'$(PdmInteropDll)' != '' And Exists('$(PdmInteropDll)')">true</HasPdm>
+    <DefineConstants Condition="'$(HasPdm)' == 'true'">$(DefineConstants);PDM</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="ClosedXML, Version=0.105.1.0, Culture=neutral, PublicKeyToken=fd1eb21b62ae805b, processorArchitecture=MSIL">
+      <HintPath>packages\ClosedXML.0.105.1\lib\netstandard2.0\ClosedXML.dll</HintPath>
+    </Reference>
+    <Reference Include="ClosedXML.Parser, Version=1.0.0.0, Culture=neutral, PublicKeyToken=1d5f7376574c51ec, processorArchitecture=MSIL">
+      <HintPath>packages\ClosedXML.Parser.2.0.0\lib\netstandard2.0\ClosedXML.Parser.dll</HintPath>
+    </Reference>
+    <Reference Include="DocumentFormat.OpenXml, Version=3.5.1.0, Culture=neutral, PublicKeyToken=8fb06cb64d019a17, processorArchitecture=MSIL">
+      <HintPath>packages\DocumentFormat.OpenXml.3.5.1\lib\net46\DocumentFormat.OpenXml.dll</HintPath>
+    </Reference>
+    <Reference Include="DocumentFormat.OpenXml.Framework, Version=3.5.1.0, Culture=neutral, PublicKeyToken=8fb06cb64d019a17, processorArchitecture=MSIL">
+      <HintPath>packages\DocumentFormat.OpenXml.Framework.3.5.1\lib\net46\DocumentFormat.OpenXml.Framework.dll</HintPath>
+    </Reference>
+    <Reference Include="EPDM.Interop.epdm">
+      <!-- Point at the auto-detected DLL (same probe as HasPdm above). -->
+      <HintPath>C:\SOLIDWORKS 2026 SP02.1\SOLIDWORKS 2026 SP02.1\SWPDMClient\Support\API\Interop\x86\EPDM.Interop.epdm.dll</HintPath>
+      <!-- EmbedInteropTypes MUST stay False. Embedding the interop types (No-PIA) breaks
+           SAFEARRAY-of-struct marshaling, so IEdmBatchUnlock2/BatchGet.AddSelection(ref
+           EdmSelItem[]) throws E_INVALIDARG in the marshaler before PDM runs - which is what
+           broke every check-in.
+           Private=False: do NOT copy this DLL beside the exe. At run time it is loaded from the
+           SOLIDWORKS PDM INSTALLATION on the machine (PdmAssemblyResolver), so the app uses the
+           version that matches the installed PDM instead of a stale bundled copy. -->
+      <EmbedInteropTypes>False</EmbedInteropTypes>
+      <SpecificVersion>False</SpecificVersion>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="ExcelNumberFormat, Version=1.2.0.0, Culture=neutral, PublicKeyToken=23c6f5d73be07eca, processorArchitecture=MSIL">
+      <HintPath>packages\ExcelNumberFormat.1.2.0\lib\net20\ExcelNumberFormat.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Bcl.AsyncInterfaces, Version=11.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>packages\Microsoft.Bcl.AsyncInterfaces.11.0.0\lib\net462\Microsoft.Bcl.AsyncInterfaces.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Bcl.Cryptography, Version=11.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>packages\Microsoft.Bcl.Cryptography.11.0.0\lib\net462\Microsoft.Bcl.Cryptography.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Bcl.HashCode, Version=6.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>packages\Microsoft.Bcl.HashCode.6.0.0\lib\net462\Microsoft.Bcl.HashCode.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Extensions.DependencyInjection.Abstractions, Version=11.0.0.0, Culture=neutral, PublicKeyToken=adb9793829ddae60, processorArchitecture=MSIL">
+      <HintPath>packages\Microsoft.Extensions.DependencyInjection.Abstractions.11.0.0\lib\net462\Microsoft.Extensions.DependencyInjection.Abstractions.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Extensions.Logging.Abstractions, Version=11.0.0.0, Culture=neutral, PublicKeyToken=adb9793829ddae60, processorArchitecture=MSIL">
+      <HintPath>packages\Microsoft.Extensions.Logging.Abstractions.11.0.0\lib\net462\Microsoft.Extensions.Logging.Abstractions.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.IO.RecyclableMemoryStream, Version=4.0.1.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>packages\Microsoft.IO.RecyclableMemoryStream.4.0.1\lib\netstandard2.0\Microsoft.IO.RecyclableMemoryStream.dll</HintPath>
+    </Reference>
+    <Reference Include="Newtonsoft.Json, Version=13.0.0.0, Culture=neutral, PublicKeyToken=30ad4fe6b2a6aeed, processorArchitecture=MSIL">
+      <HintPath>packages\Newtonsoft.Json.13.0.4\lib\net45\Newtonsoft.Json.dll</HintPath>
+    </Reference>
+    <Reference Include="NLog, Version=6.0.0.0, Culture=neutral, PublicKeyToken=5120e14c03d0593c, processorArchitecture=MSIL">
+      <HintPath>packages\NLog.6.2.2\lib\net46\NLog.dll</HintPath>
+    </Reference>
+    <Reference Include="PdfSharp, Version=6.5.0.0, Culture=neutral, PublicKeyToken=f94615aa0424f9eb, processorArchitecture=MSIL">
+      <HintPath>packages\PDFsharp.6.5.0\lib\netstandard2.0\PdfSharp.dll</HintPath>
+    </Reference>
+    <Reference Include="PdfSharp.BarCodes, Version=6.5.0.0, Culture=neutral, PublicKeyToken=f94615aa0424f9eb, processorArchitecture=MSIL">
+      <HintPath>packages\PDFsharp.6.5.0\lib\netstandard2.0\PdfSharp.BarCodes.dll</HintPath>
+    </Reference>
+    <Reference Include="PdfSharp.Charting, Version=6.5.0.0, Culture=neutral, PublicKeyToken=f94615aa0424f9eb, processorArchitecture=MSIL">
+      <HintPath>packages\PDFsharp.6.5.0\lib\netstandard2.0\PdfSharp.Charting.dll</HintPath>
+    </Reference>
+    <Reference Include="PdfSharp.Cryptography, Version=6.5.0.0, Culture=neutral, PublicKeyToken=f94615aa0424f9eb, processorArchitecture=MSIL">
+      <HintPath>packages\PDFsharp.6.5.0\lib\netstandard2.0\PdfSharp.Cryptography.dll</HintPath>
+    </Reference>
+    <Reference Include="PdfSharp.License, Version=7.0.0.0, Culture=neutral, PublicKeyToken=f94615aa0424f9eb, processorArchitecture=MSIL">
+      <HintPath>packages\PDFsharp.6.5.0\lib\netstandard2.0\PdfSharp.License.dll</HintPath>
+    </Reference>
+    <Reference Include="PdfSharp.Quality, Version=6.5.0.0, Culture=neutral, PublicKeyToken=f94615aa0424f9eb, processorArchitecture=MSIL">
+      <HintPath>packages\PDFsharp.6.5.0\lib\netstandard2.0\PdfSharp.Quality.dll</HintPath>
+    </Reference>
+    <Reference Include="PdfSharp.Shared, Version=6.5.0.0, Culture=neutral, PublicKeyToken=f94615aa0424f9eb, processorArchitecture=MSIL">
+      <HintPath>packages\PDFsharp.6.5.0\lib\netstandard2.0\PdfSharp.Shared.dll</HintPath>
+    </Reference>
+    <Reference Include="PdfSharp.Snippets, Version=6.5.0.0, Culture=neutral, PublicKeyToken=f94615aa0424f9eb, processorArchitecture=MSIL">
+      <HintPath>packages\PDFsharp.6.5.0\lib\netstandard2.0\PdfSharp.Snippets.dll</HintPath>
+    </Reference>
+    <Reference Include="PdfSharp.System, Version=6.5.0.0, Culture=neutral, PublicKeyToken=f94615aa0424f9eb, processorArchitecture=MSIL">
+      <HintPath>packages\PDFsharp.6.5.0\lib\netstandard2.0\PdfSharp.System.dll</HintPath>
+    </Reference>
+    <Reference Include="PdfSharp.WPFonts, Version=6.5.0.0, Culture=neutral, PublicKeyToken=f94615aa0424f9eb, processorArchitecture=MSIL">
+      <HintPath>packages\PDFsharp.6.5.0\lib\netstandard2.0\PdfSharp.WPFonts.dll</HintPath>
+    </Reference>
+    <Reference Include="RBush, Version=4.0.0.0, Culture=neutral, PublicKeyToken=c77e27b81f4d0187, processorArchitecture=MSIL">
+      <HintPath>packages\RBush.Signed.4.0.0\lib\net47\RBush.dll</HintPath>
+    </Reference>
+    <Reference Include="SixLabors.Fonts, Version=1.0.0.0, Culture=neutral, PublicKeyToken=d998eea7b14cab13, processorArchitecture=MSIL">
+      <HintPath>packages\SixLabors.Fonts.1.0.0\lib\netstandard2.0\SixLabors.Fonts.dll</HintPath>
+    </Reference>
+    <Reference Include="SolidWorks.Interop.sldworks">
+      <HintPath>C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS\SolidWorks.Interop.sldworks.dll</HintPath>
+      <EmbedInteropTypes>True</EmbedInteropTypes>
+    </Reference>
+    <Reference Include="SolidWorks.Interop.swconst">
+      <HintPath>C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS\SolidWorks.Interop.swconst.dll</HintPath>
+      <EmbedInteropTypes>True</EmbedInteropTypes>
+    </Reference>
+    <Reference Include="System" />
+    <Reference Include="System.Buffers, Version=4.0.5.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>packages\System.Buffers.4.6.1\lib\net462\System.Buffers.dll</HintPath>
+    </Reference>
+    <Reference Include="System.ComponentModel.Annotations, Version=4.2.1.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
+      <HintPath>packages\System.ComponentModel.Annotations.5.0.0\lib\net461\System.ComponentModel.Annotations.dll</HintPath>
+    </Reference>
+    <Reference Include="System.ComponentModel.DataAnnotations" />
+    <Reference Include="System.configuration" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Diagnostics.DiagnosticSource, Version=11.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>packages\System.Diagnostics.DiagnosticSource.11.0.0\lib\net462\System.Diagnostics.DiagnosticSource.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Formats.Asn1, Version=11.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>packages\System.Formats.Asn1.11.0.0\lib\net462\System.Formats.Asn1.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Memory, Version=4.0.5.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>packages\System.Memory.4.6.3\lib\net462\System.Memory.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Numerics" />
+    <Reference Include="System.Numerics.Vectors, Version=4.1.6.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
+      <HintPath>packages\System.Numerics.Vectors.4.6.1\lib\net462\System.Numerics.Vectors.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Runtime.CompilerServices.Unsafe, Version=6.0.3.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
+      <HintPath>packages\System.Runtime.CompilerServices.Unsafe.6.1.2\lib\net462\System.Runtime.CompilerServices.Unsafe.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Security" />
+    <!-- PdfSharp's GDI build measures and renders text through GDI+. -->
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Security.Cryptography.Pkcs, Version=11.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
+      <HintPath>packages\System.Security.Cryptography.Pkcs.11.0.0\lib\net462\System.Security.Cryptography.Pkcs.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Threading.Tasks.Extensions, Version=4.2.4.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>packages\System.Threading.Tasks.Extensions.4.6.3\lib\net462\System.Threading.Tasks.Extensions.dll</HintPath>
+    </Reference>
+    <Reference Include="System.ValueTuple" />
+    <Reference Include="System.Xml" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="System.Data.DataSetExtensions" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Xaml">
+      <RequiredTargetFramework>4.0</RequiredTargetFramework>
+    </Reference>
+    <Reference Include="WindowsBase" />
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+  </ItemGroup>
+  <ItemGroup>
+    <ApplicationDefinition Include="App.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </ApplicationDefinition>
+    <Compile Include="AppState.cs" />
+    <Compile Include="Converters\BoolToVisibilityConverter.cs" />
+    <Compile Include="Converters\RoundedClipConverter.cs" />
+    <Compile Include="Models\ConfigurationFile.cs" />
+    <Compile Include="Models\ConfigurationInfo.cs" />
+    <Compile Include="Models\CopyTreeResult.cs" />
+    <Compile Include="Models\GenerationType.cs" />
+    <Compile Include="Models\MachineConfiguration.cs" />
+    <Compile Include="Models\ProjectInfo.cs" />
+    <Compile Include="Models\VialSelectionModel.cs" />
+    <Compile Include="Services\ConfigurationFileService.cs" />
+    <Compile Include="Services\ConfigurationMapper.cs" />
+    <Compile Include="Services\ConfigurationValidator.cs" />
+    <Compile Include="Services\GenerationContext.cs" />
+    <Compile Include="Services\GenerationResult.cs" />
+    <Compile Include="Services\GenerationService.cs" />
+    <Compile Include="Services\IGenerationStep.cs" />
+    <Compile Include="Services\Infrastructure\GenerationCancellation.cs" />
+    <Compile Include="Services\Infrastructure\SystemSleep.cs" />
+    <Compile Include="Services\Infrastructure\PdmAssemblyResolver.cs" />
+    <Compile Include="Services\Infrastructure\Logger\LogEntry.cs" />
+    <Compile Include="Services\Infrastructure\Logger\LoggerService.cs" />
+    <Compile Include="Services\Infrastructure\Logger\LogLevel.cs" />
+    <Compile Include="Services\Infrastructure\Progress\ProgressService.cs" />
+    <Compile Include="Services\Infrastructure\ShellFileDialog.cs" />
+    <Compile Include="Services\Reporting\BomGenerator.cs" />
+    <Compile Include="Services\Reporting\WorkOrderDatabaseWriter.cs" />
+    <Compile Include="Services\Reporting\WorkOrderSummaryPdf.cs" />
+    <Compile Include="Services\SolidWorks\ComponentService.cs" />
+    <Compile Include="Services\SolidWorks\MateService.cs" />
+    <Compile Include="Services\SolidWorks\SelectionService.cs" />
+    <Compile Include="Services\VialCatalogLoader.cs" />
+    <Compile Include="Services\VialMasterData.cs" />
+    <Compile Include="Models\AppSettings.cs" />
+    <Compile Include="Models\ConfigurationExportModel.cs" />
+    <Compile Include="Models\PartMappingModel.cs" />
+    <Compile Include="Services\ConfigurationExporter.cs" />
+    <Compile Include="Services\MappingReaderService.cs" />
+    <Compile Include="Services\IPdmService.cs" />
+    <Compile Include="Services\NullPdmService.cs" />
+    <Compile Include="Services\PdmServiceFactory.cs" />
+    <Compile Include="Models\ConfiguratorModels.cs" />
+    <Compile Include="Services\Configurator\ConfiguratorConfigLoader.cs" />
+    <Compile Include="Services\Configurator\GenerationPlanner.cs" />
+    <Compile Include="Services\Configurator\ModuleEngineService.cs" />
+    <Compile Include="Services\Configurator\ModuleResolver.cs" />
+    <Compile Include="Services\Configurator\PathResolver.cs" />
+    <Compile Include="Services\Configurator\SheetReader.cs" />
+    <Compile Include="Services\SettingsService.cs" />
+    <Compile Include="Services\SolidWorksGenerationService.cs" />
+    <Compile Include="State\ApplicationState.cs" />
+    <Compile Include="ViewModels\BaseViewModel.cs" />
+    <Compile Include="ViewModels\ConfigViewModel.cs" />
+    <Compile Include="ViewModels\MainViewModel.cs" />
+    <Compile Include="ViewModels\PartPageViewModel.cs" />
+    <Compile Include="ViewModels\RelayCommand.cs" />
+    <Compile Include="Views\ConfigPage.xaml.cs">
+      <DependentUpon>ConfigPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\PartPage.xaml.cs">
+      <DependentUpon>PartPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\GeneratePopup.xaml.cs">
+      <DependentUpon>GeneratePopup.xaml</DependentUpon>
+    </Compile>
+    <Page Include="MainWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Compile Include="App.xaml.cs">
+      <DependentUpon>App.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="MainWindow.xaml.cs">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Compile>
+    <Page Include="Views\ConfigPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\PartPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\GeneratePopup.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Properties\AssemblyInfo.cs">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Properties\Resources.Designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Resources.resx</DependentUpon>
+    </Compile>
+    <Compile Include="Properties\Settings.Designer.cs">
+      <AutoGen>True</AutoGen>
+      <DependentUpon>Settings.settings</DependentUpon>
+      <DesignTimeSharedInput>True</DesignTimeSharedInput>
+    </Compile>
+    <EmbeddedResource Include="Properties\Resources.resx">
+      <Generator>ResXFileCodeGenerator</Generator>
+      <LastGenOutput>Resources.Designer.cs</LastGenOutput>
+    </EmbeddedResource>
+    <None Include="packages.config" />
+    <None Include="Properties\Settings.settings">
+      <Generator>SettingsSingleFileGenerator</Generator>
+      <LastGenOutput>Settings.Designer.cs</LastGenOutput>
+    </None>
+    <!-- The three config JSONs the app reads from its own folder at run time. Copied to the
+         output so a build (and a deployed copy of that folder) is self-contained: exe + these
+         three side by side. PreserveNewest so a rebuild does not clobber a Settings.json the app
+         itself rewrote at run time (it persists the chosen output folder). -->
+    <None Include="Settings.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="configurator.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="vials.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="App.config" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets\Delete.jpeg" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets\machine.jpeg" />
+    <Resource Include="Assets\Vial.jpeg" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets\Delete.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <COMReference Include="stdole">
+      <Guid>{00020430-0000-0000-C000-000000000046}</Guid>
+      <VersionMajor>2</VersionMajor>
+      <VersionMinor>0</VersionMinor>
+      <Lcid>0</Lcid>
+      <WrapperTool>primary</WrapperTool>
+      <Isolated>False</Isolated>
+      <EmbedInteropTypes>True</EmbedInteropTypes>
+    </COMReference>
+  </ItemGroup>
+  <!-- PDM-only: compiled in only when the EPDM interop DLL is present on this machine. -->
+  <ItemGroup Condition="'$(HasPdm)' == 'true'">
+    <Compile Include="Services\PdmService.cs" />
+    <!--
+      EmbedInteropTypes must be FALSE for the EPDM interop: embedded (No-PIA)
+      types cannot marshal EdmSelItem[] into the SAFEARRAY the batch utilities
+      (IEdmBatchUnlock2/IEdmBatchGet.AddSelection) expect - it fails at runtime
+      with E_INVALIDARG in MngdSafeArrayMarshaler. Copy the real interop DLL to
+      the output folder instead (Private=True), per SOLIDWORKS EPDM docs.
+    -->
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets\P1.png" />
+    <Resource Include="Assets\P13.png" />
+    <Resource Include="Assets\P14.png" />
+    <Resource Include="Assets\P15.png" />
+    <Resource Include="Assets\P16.png" />
+    <Resource Include="Assets\P17.png" />
+    <Resource Include="Assets\P18.png" />
+    <Resource Include="Assets\P19.png" />
+    <Resource Include="Assets\P2.png" />
+    <Resource Include="Assets\P20.png" />
+    <Resource Include="Assets\P3.png" />
+    <Resource Include="Assets\P4.png" />
+    <Resource Include="Assets\P5.png" />
+    <Resource Include="Assets\P6.png" />
+    <Resource Include="Assets\P7.png" />
+    <Resource Include="Assets\P8.png" />
+    <!-- P9-P12 to be added when the image files exist; until then the preview falls back to machine.jpeg. -->
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets\P10.png" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <!-- RELEASE only: tidy the deploy folder. Move the helper DLLs into a 'libs' subfolder (the CLR
+       finds them via app.config's <probing privatePath="libs">, so they load NORMALLY - no
+       embedding), and drop the run-time-useless clutter (NuGet IntelliSense doc XMLs, a package
+       pdb, and PdfSharp's German-resources satellite - falls back to English). The exe, its
+       .config, the 3 JSONs and LAFConfigurator.pdb stay in the main folder. Debug is untouched
+       (DLLs loose in the app base, which is always probed). EPDM.Interop.epdm is NOT here at all -
+       it is loaded from the SOLIDWORKS PDM installation at run time (PdmAssemblyResolver). -->
+  <Target Name="OrganizeReleaseLibs" AfterTargets="AfterBuild" Condition="'$(Configuration)' == 'Release'">
+    <ItemGroup>
+      <_NkpLibDll Include="$(OutDir)*.dll" />
+      <_NkpClutter Include="$(OutDir)*.xml" />
+      <_NkpClutter Include="$(OutDir)ClosedXML.pdb" />
+    </ItemGroup>
+    <Move SourceFiles="@(_NkpLibDll)" DestinationFolder="$(OutDir)libs" ContinueOnError="true" />
+    <Delete Files="@(_NkpClutter)" ContinueOnError="true" />
+    <RemoveDir Directories="$(OutDir)de" />
+    <Message Importance="high" Text="Release: moved helper DLLs to $(OutDir)libs and trimmed doc XMLs / 'de' satellite. app.config probing privatePath=libs loads them." />
+  </Target>
+  <Import Project="packages\System.ValueTuple.4.6.2\build\net471\System.ValueTuple.targets" Condition="Exists('packages\System.ValueTuple.4.6.2\build\net471\System.ValueTuple.targets')" />
+  <Target Name="EnsureNuGetPackageBuildImports" BeforeTargets="PrepareForBuild">
+    <PropertyGroup>
+      <ErrorText>This project references NuGet package(s) that are missing on this computer. Use NuGet Package Restore to download them.  For more information, see http://go.microsoft.com/fwlink/?LinkID=322105. The missing file is {0}.</ErrorText>
+    </PropertyGroup>
+    <Error Condition="!Exists('packages\System.ValueTuple.4.6.2\build\net471\System.ValueTuple.targets')" Text="$([System.String]::Format('$(ErrorText)', 'packages\System.ValueTuple.4.6.2\build\net471\System.ValueTuple.targets'))" />
+  </Target>
+</Project>

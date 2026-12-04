@@ -1,0 +1,77 @@
+{
+  "//": "Module map. Adding a machine = editing this file, not the code.",
+  "//StandardRoot": "The folder that CONTAINS the 'LH to RH' and 'RH to LH' folders. FILL THIS IN with the real path on the main PC.",
+
+  "StandardRoot": "C:\\NKP\\01-STANDARD MACHINE\\WASHING MACHINE\\MASTER LIBRARY",
+  "StandardPartsSegment": "Standard parts(LH to RH)",
+  "LHtoRHFolder": "LH to RH (NKRVW)",
+  "RHtoLHFolder": "RH to LH (NKRVW)",
+
+  "Modules": [
+    { "//Turntable guides": "P1.1-P1.4 are the turntable guide assemblies, chosen PER BAND by which vial sizes are selected (NOT cumulatively, and each band is INDEPENDENT - not a nesting base). A band is active when a selected vial falls in (FromMl, UpToMl]; FromMl defaults to the previous band's UpToMl. P1.1 = 'TT GUIDE 5 TO 15ML' covers <=15 (sizes 2/5/10/15). P1.2 = 'TT GUIDE 20 TO 30ML' covers 15-30 (sizes 20/30) - FromMl 15 so a small <=15 vial does NOT pull it in (only 2ml -> only P1.1; only 30ml -> only P1.2; 2ml + 20ml -> P1.1 AND P1.2). P1.3 = '50 TO 100 ML TT GUIDE' covers 30-100 (sizes 50/100; only 100ml -> only P1.3; add smaller bands too when smaller vials are also selected). P1.4 = 250ml band is LogOnly - never fitted, only logged. Each guide is judged on its own range, so a selection spanning ranges fits several guides.",
+      "Field": "InfeedMechanism", "Is": "Turntable", "Folder": "Turntable", "Order": 10,
+      "CumulativeMatesByVialSize": [
+        { "Sr": "P1.1", "UpToMl": 15 },
+        { "Sr": "P1.2", "FromMl": 15, "UpToMl": 30 },
+        { "Sr": "P1.3", "UpToMl": 100 },
+        { "Sr": "P1.4", "UpToMl": 250, "LogOnly": true }
+      ],
+      "//RH guides": "RH to LH has a SEPARATE 2 ml guide, so the Sr->size mapping is shifted: P1.1=2ml, P1.2=5-15, P1.3=20-30, P1.4=50-100. Each band is independent by its own range. There is no 250ml log-only band in the RH sheet.",
+      "CumulativeMatesByVialSizeRHtoLH": [
+        { "Sr": "P1.1", "UpToMl": 2 },
+        { "Sr": "P1.2", "FromMl": 2, "UpToMl": 15 },
+        { "Sr": "P1.3", "FromMl": 15, "UpToMl": 30 },
+        { "Sr": "P1.4", "FromMl": 30, "UpToMl": 100 }
+      ] },
+    { "Field": "InfeedMechanism", "Is": "Conveyor", "Folder": "Conveyor", "Order": 10 },
+
+    { "//Jacking": "One SHEET ('Jacking assembly') holds both variants; the 250ml vial selection picks one. SkipInserts drops the other part, SkipMates drops its mate row. Folder is the FOLDER ON DISK, which is named differently from the sheet - hence the explicit Sheet.",
+      "//BomSheet": "Both jacking rules share ONE folder and ONE mate sheet, so the BOM sheet has to be named per rule. NOTE: the BOM workbook's 'Jacking assembly- 250ml' sheet carries 101017100002949, which is the part the NON-250ml rule mates - the two BOM sheets look SWAPPED. Mapped by name here; swap these two values if the sheets turn out to be mislabelled.",
+      "Field": "Has250mlVial", "Is": "No",  "Folder": "Jacking assembly-standard", "Sheet": "Jacking assembly", "BomSheet": "Jacking assembly-standard", "Order": 15, "SkipMates": [ "P4.2" ], "SkipInserts": [ "201016100012779_250ML" ] },
+    { "Field": "Has250mlVial", "Is": "Yes", "Folder": "Jacking assembly-standard", "Sheet": "Jacking assembly", "BomSheet": "Jacking assembly- 250ml", "Order": 15, "SkipMates": [ "P4.1" ], "SkipInserts": [ "101017100002949_INN" ],
+      "PendingNote": "The 250ml jacking assembly (201016100012779_250ML) has not been created yet - remove this PendingNote once the CAD exists." },
+
+    { "//Transport height": "A machine taller than the standard 920 mm transport height gets a DELRIN SPACER FOR TANKS under each machine leg. GreaterThan is STRICT: at exactly 920 (the 'Standard (920)' radio button) nothing is fitted, only a custom height above 920 pulls the module in. A blank/non-numeric height fits nothing and says so in the log. The sheet's single mate row (P10.2) is annotated 'to be inserted for all instances of parent file', so the spacer is fitted once per MACHINE LEG ASSEMBLY instance found in the master - the insert block's copy serves the first leg and the engine inserts the rest. Folder spelling follows the workbook ('Transporation Height'); the sheet is 'Transport height'.",
+      "Field": "TransportHeight", "GreaterThan": 920, "Folder": "Transporation Height", "Sheet": "Transport height", "Order": 18 },
+
+    { "//Utilities tanks": "The default (non-Gemu) utilities tank. When UtilityValveMake=Gemu the whole default tank module is SKIPPED (SkipWhen) and the Gemu utilities tank is inserted from the 'Diaphragm valve-Gemu' sheet instead - both mount at MRC-UMT on the machine structure. NOTE: this also skips the exhaust-piping mates (P7/P8) that live on these sheets; if the Gemu tank does not embed that piping, add the piping rows to the Gemu sheet.",
+      "Field": "TankCount", "Is": "1", "Folder": "Utilities 1 tank", "Order": 20, "SkipWhenField": "UtilityValveMake", "SkipWhenIs": "Gemu" },
+    { "Field": "TankCount", "Is": "2", "Folder": "Utilities 2 tank", "Order": 20, "SkipWhenField": "UtilityValveMake", "SkipWhenIs": "Gemu" },
+    { "Field": "TankCount", "Is": "3", "Folder": "Utilities 3 tank", "Order": 20, "SkipWhenField": "UtilityValveMake", "SkipWhenIs": "Gemu" },
+
+    { "Field": "ControlUnit", "Is": "HMI", "Folder": "MCU-HMI (LR)", "Order": 30 },
+    { "Field": "ControlUnit", "Is": "IPC", "Folder": "MCU-IPC (LR)", "Order": 30 },
+
+    { "Field": "CeilingHeight", "LessThan": 3000, "Folder": "Single exhaust blower", "Order": 40 },
+    { "Field": "CeilingHeight", "AtLeast": 3000, "Folder": "Double exhaust blower", "Order": 40 },
+
+    { "//Prefilter": "The prefilter duct (201006100005540_INN) mounts on WHICHEVER exhaust blower is present, so it follows the same CeilingHeight choice as the blower (Order 45 runs AFTER the blower at 40, so the parent is already inserted). The sheet lists both options (P1.1 single blower, P1.2 double blower) under 'If single/double exhaust blower assembly is present' markers; we mirror the blower choice and SkipMates the other option. The double-blower parent 201017100016177_INN is auto-remapped to its ceiling-height driven variant by RemapCodeEverywhere. Folder on disk is 'Prefilter'; the sheet is 'Pre-filter'.",
+      "Field": "CeilingHeight", "LessThan": 3000, "Folder": "Prefilter", "Sheet": "Pre-filter", "Order": 45, "SkipMates": [ "P1.2" ], "SkipWhenField": "PreFilter", "SkipWhenIs": "No" },
+    { "Field": "CeilingHeight", "AtLeast": 3000, "Folder": "Prefilter", "Sheet": "Pre-filter", "Order": 45, "SkipMates": [ "P1.1" ], "SkipWhenField": "PreFilter", "SkipWhenIs": "No" },
+
+    { "Field": "ExhaustValveType", "Is": "Automatic", "Folder": "Exhaust valve- automatic", "Order": 50 },
+    { "Field": "ExhaustValveType", "Is": "Manual", "Folder": "Exhaust valve- manual", "Order": 50 },
+
+    { "Field": "UtilityValveMake", "Is": "Leistung", "Folder": "Leistung", "Sheet": "Diaphragm valve", "Order": 60 },
+    { "//Gemu utilities tank": "When UtilityValveMake=Gemu, the Gemu-make utilities tank (a FULL replacement, 201017200028232_INN 'UTILITES ASSEMBLY FOR SINGLE TANK (MAKE-GEMU)') is inserted + mated from its own sheet 'Diaphragm valve-Gemu' - it mounts at the SAME MRC-UMT on the machine structure as the default tank. So it takes the default tank's Order 20 slot (the default tank rules SkipWhen Gemu). Rows carry their own folder paths, so Folder is only a fallback. When Gemu is NOT selected this rule does not match and the existing workflow (default utilities tank) is used unchanged.",
+      "Field": "UtilityValveMake", "Is": "Gemu", "Folder": "Gemu", "Sheet": "Diaphragm valve-Gemu", "Order": 20 },
+
+    { "Field": "FilterHousingMake", "Is": "Leistung", "Folder": "Leistung", "Sheet": "Filter housing", "Order": 70 },
+    { "Field": "FilterHousingMake", "Is": "Pall", "Folder": "Pall", "Sheet": "Filter housing", "Order": 70 },
+
+    { "//Vial-driven": "These four sheets list every option side by side and use columns M and N to pick. VialDriven says how to read those two columns; the rows themselves carry their own folder paths, so Folder here is only a fallback for the file search.",
+
+      "//Grippers": "Column M = model, N = gripper code. The code comes from GrippersBySize in vials.json (size + model). '20x3x1320' exists for BOTH the standard and the 400H gripper - the model column is what tells them apart, so it must stay filled in.",
+      "Always": true, "Folder": "Grippers", "Sheet": "Grippers", "Order": 80, "VialDriven": "Grippers" },
+
+    { "//SprayNozzle": "Same M/N reading, code from NozzlesBySize. Six mounting points (MRC-SN1..SN6) are fitted on every machine: SN1 recycle wash, SN2-SN6 common wash. SN2-SN6 are the SAME file five times, so each row inserts its own instance.",
+      "Always": true, "Folder": "Spray nozzle", "Sheet": "Spray nozzle", "Order": 85, "VialDriven": "SprayNozzle" },
+
+    { "//Changeparts": "Starwheel change parts, one per selected vial. Column M = vial category, N = vial size. Only M=standard is handled: a non-standard vial needs its part BUILT from the skeleton, which is a separate mechanism not implemented yet - those are logged and skipped. Which sheet applies follows the infeed.",
+      "Field": "InfeedMechanism", "Is": "Turntable", "Folder": "Turntable", "Sheet": "SW turntable changeparts", "Order": 90, "VialDriven": "Changeparts",
+      "SkeletonVariables": { "BodyDia": "bd", "NeckDia": "nd", "TotalHeight": "th", "ShoulderHeight": "sh" } },
+
+    { "Field": "InfeedMechanism", "Is": "Conveyor", "Folder": "Conveyor", "Sheet": "SW conveyor changeparts", "Order": 90, "VialDriven": "Changeparts",
+      "SkeletonVariables": { "BodyDia": "bd", "NeckDia": "nd", "TotalHeight": "th", "ShoulderHeight": "sh" } }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "PDM": {
+    "VaultName": "NKP",
+    "UserName": "Innumerous",
+    "Password": "INN",
+    "UseAutoLogin": true,
+    "UsePdm": false,
+    "//LoadAddIn": "false (default) = do NOT load the SOLIDWORKS PDM add-in during generation. The add-in pops modal 'not checked out' / 'add to vault' dialogs on the driven-variant / change-part SaveAs and hangs the run. PDM numbers still work without it. Set true only to reinstate the old add-in-driven vault behaviour.",
+    "LoadAddIn": false,
+    "//RepointMasterToVault": "false = SKIP the slow master (main-assembly) repoint (~30 min: ReplaceComponents over every out-of-vault reference on the 1700+ component master). Safe now that the master template references only the C: vault. The cheap change-part repoint stays on (RepointToVault). Set true again only if the master ever regains a D: reference.",
+    "RepointMasterToVault": false
+  },
+  "//ChangePartsPerSolidWorksRestart": "Restart SolidWorks with a fresh process after every N change parts in Phase 3b, so a big run (e.g. 20 vials) doesn't accumulate enough session state to crash SolidWorks mid-phase (RPC 0x800706BE / 0x800706BA). Change parts are saved to disk first, so the restart is safe. Default 6 when absent/0. Raise to restart less often, or set 1 to restart after every change part.",
+  "ChangePartsPerSolidWorksRestart": 6,
+  "ConfiguratorExcel": "C:\\NKP\\01-STANDARD MACHINE\\WASHING MACHINE\\MASTER LIBRARY\\LH to RH (NKRVW)\\Configuration data(LH to RH)\\MRC-LR-PDM.xlsx",
+  "ConfiguratorExcelRHtoLH": "D:\\Variant data from NKP-15-04-2026\\MRC-RL.xlsx",
+  "SourceAssemblyPath": "C:\\NKP\\01-STANDARD MACHINE\\WASHING MACHINE\\MASTER LIBRARY\\LH to RH (NKRVW)\\Standard parts(LH to RH)\\NKRVW-250H-Master-merged.SLDASM",
+  "SourceAssemblyPathRHtoLH": "D:\\Copy of Variant data from NKP-15-04-2026\\Master Library RH to LH\\Standard parts\\NKRVW-250H-Master-merged-RH to LH.SLDASM",
+  "//MachineVariants": "Per-model workbook + master overrides. When Model matches (and ProductionDirection if set), these win over the ConfiguratorExcel/SourceAssemblyPath above (which stay the 250H default). 400H is LH-to-RH only; its master already has the infeed mechanism built in, so its workbook has no Turntable/Conveyor infeed sheet. Set the SourceAssemblyPath below to the real 400H master file.",
+  "MachineVariants": [
+    {
+      "Model": "400H",
+      "ProductionDirection": "LH to RH",
+      "ConfiguratorExcel": "C:\\NKP\\01-STANDARD MACHINE\\WASHING MACHINE\\MASTER LIBRARY\\LH to RH (NKRVW)\\Configuration data(LH to RH)\\MRC-LR-400H-PDM.xlsx",
+      "SourceAssemblyPath": "C:\\NKP\\01-STANDARD MACHINE\\WASHING MACHINE\\MASTER LIBRARY\\LH to RH (NKRVW)\\Standard parts(LH to RH)\\NKRVW-400H-Master-merged.SLDASM"
+    }
+  ],
+  "TurntableAssemblyPath": "C:\\Users\\Admin\\Desktop\\NKP_automation\\CAD\\parts-tt\\101017100000137_INN.SLDASM",
+  "ConveyorAssemblyPath": "C:\\Users\\Admin\\Desktop\\NKP_automation\\CAD\\parts-con\\201017100014306_CON.SLDASM",
+  "OutputFolder": "D:\\Projects\\LAF\\Output Folder",
+  "//WorkOrderDatabaseExcel": "The central Work Order Database workbook. Every run appends one row per vial to its 'Database' sheet (headers on row 3, data from row 5). Fixed location - the Select Folder button does not change it. Close it in Excel before generating, or the append is skipped with a warning.",
+  "WorkOrderDatabaseExcel": "D:\\Copy of Variant data from NKP-15-04-2026\\Work Order Database.xlsx",
+  "//BomSkeletonExcel": "The BOM SKELETON database. Read only - never written to. Every run copies its 'Skeleton' sheet plus one sheet per selected option into a NEW '<WO> - BOM.xlsx' in the run's output folder. Per model/direction, so MachineVariants can override it.",
+  "BomSkeletonExcel": "D:\\Variant data from NKP-15-04-2026\\BOM SKELETON-NKRVW 250 LR.xlsx",
+  "//ShowSolidWorks": "false (default) = run SOLIDWORKS hidden during generation (no window); true = show it to watch/debug.",
+  "ShowSolidWorks": false,
+  "//PartNumbering": "How every GENERATED file's PDM number is built: CustomCategory + ItemGroup + ModelSubGroup + PDM serial. e.g. 2 + 01 + 019 + 100002974 = 201019100002974 for a custom 250H part. Generated files are all custom variants (category 2); standard library parts keep their own numbers. Assemblies (.SLDASM) use AssemblySerialScheme, parts (.SLDPRT) use PartSerialScheme - if a scheme name is wrong the run logs 'Available PDM serial schemes'. Edit ModelSubGroup when a machine/model changes.",
+  "PartNumbering": {
+    "CustomCategory": "2",
+    "ItemGroup": "01",
+    "AssemblySerialScheme": "ASSEMBLY NUMBER",
+    "PartSerialScheme": "PART NUMBER",
+    "ModelSubGroup": {
+      "120H": "017",
+      "250H": "019",
+      "400H": "018"
+    }
+  }
+}
