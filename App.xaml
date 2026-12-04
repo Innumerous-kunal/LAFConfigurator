@@ -136,7 +136,8 @@
                                               Margin="16,10,16,0"
                                               TextElement.FontSize="16"
                                               TextElement.FontWeight="SemiBold"
-                                              TextElement.Foreground="{TemplateBinding Foreground}"/>
+                                              TextElement.Foreground="{TemplateBinding Foreground}"
+                                              />
 
                             <ContentPresenter Grid.Row="1"
                                               Margin="{TemplateBinding Padding}"/>
@@ -148,38 +149,81 @@
 
         <!-- Rounded input fields. Keyed, not implicit, so DataGrid cell editors keep their
              own compact look. -->
+        <!-- Rounded input fields with optional placeholder text. -->
         <Style x:Key="RoundedTextBox" TargetType="TextBox">
+
             <Setter Property="Background" Value="{StaticResource SurfaceBrush}"/>
             <Setter Property="BorderBrush" Value="{StaticResource BorderBrushSoft}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <!-- No vertical padding: with a 16pt font the descenders were being clipped. -->
             <Setter Property="Padding" Value="8,0"/>
             <Setter Property="MinHeight" Value="32"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
+
             <Setter Property="Template">
                 <Setter.Value>
+
                     <ControlTemplate TargetType="TextBox">
+
                         <Border x:Name="Bd"
-                                CornerRadius="6"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                SnapsToDevicePixels="True">
-                            <ScrollViewer x:Name="PART_ContentHost"
-                                          Margin="{TemplateBinding Padding}"
-                                          VerticalAlignment="Center"/>
+                        CornerRadius="6"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        SnapsToDevicePixels="True">
+
+                            <Grid>
+
+                                <!-- Actual text input -->
+                                <ScrollViewer x:Name="PART_ContentHost"
+                                      Margin="{TemplateBinding Padding}"
+                                      VerticalAlignment="Center"/>
+
+                                <!-- Placeholder text -->
+                                <TextBlock x:Name="Placeholder"
+                                   Text="{TemplateBinding Tag}"
+                                   Foreground="{StaticResource MutedTextBrush}"
+                                   FontSize="12"
+                                   FontStyle="Italic"
+                                   Margin="{TemplateBinding Padding}"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   IsHitTestVisible="False"
+                                   Visibility="Collapsed"/>
+
+                            </Grid>
+
                         </Border>
+
                         <ControlTemplate.Triggers>
+
+                            <!-- Show placeholder when the input is empty -->
+                            <Trigger Property="Text" Value="">
+                                <Setter TargetName="Placeholder"
+                                Property="Visibility"
+                                Value="Visible"/>
+                            </Trigger>
+
+                            <!-- Highlight border when focused -->
                             <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource BrandBlue}"/>
+                                <Setter TargetName="Bd"
+                                Property="BorderBrush"
+                                Value="{StaticResource BrandBlue}"/>
                             </Trigger>
+
+                            <!-- Disabled appearance -->
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Bd" Property="Opacity" Value="0.6"/>
+                                <Setter TargetName="Bd"
+                                Property="Opacity"
+                                Value="0.6"/>
                             </Trigger>
+
                         </ControlTemplate.Triggers>
+
                     </ControlTemplate>
+
                 </Setter.Value>
             </Setter>
+
         </Style>
 
         <!-- Rounded drop-down. Keeps the standard ComboBox parts (PART_EditableTextBox is
@@ -219,6 +263,7 @@
                                             <Trigger Property="IsMouseOver" Value="True">
                                                 <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource BrandBlue}"/>
                                             </Trigger>
+                                           
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
                                 </ToggleButton.Template>
@@ -231,6 +276,17 @@
                                               HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                               VerticalAlignment="Center"
                                               IsHitTestVisible="False"/>
+                            <!-- Placeholder text when no item is selected -->
+                                        <TextBlock x:Name="Placeholder"
+                                            Text="{TemplateBinding Tag}"
+                                            Foreground="{StaticResource MutedTextBrush}"
+                                            FontSize="12"
+                                            FontStyle="Italic"
+                                            Margin="{TemplateBinding Padding}"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            IsHitTestVisible="False"
+                                            Visibility="Collapsed"/>
 
                             <!-- Editable combos (the vial Size cell) type into this box; it must
                                  keep the PART name and stay out of the implicit TextBox style. -->
@@ -270,6 +326,17 @@
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.6"/>
                             </Trigger>
+                            <!-- Show placeholder when no item is selected -->
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="SelectedIndex" Value="-1"/>
+                                    <Condition Property="IsEditable" Value="False"/>
+                                </MultiTrigger.Conditions>
+
+                                <Setter TargetName="Placeholder"
+                                        Property="Visibility"
+                                        Value="Visible"/>
+                            </MultiTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>

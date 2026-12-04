@@ -26,7 +26,11 @@ namespace LAFConfigurator.ViewModels
         public string PreviewImage
         {
             get => _previewImage;
-            private set { _previewImage = value; RaisePropertyChanged(); }
+            private set
+            {
+                _previewImage = value;
+                RaisePropertyChanged();
+            }
         }
 
         /// <summary>
@@ -46,14 +50,22 @@ namespace LAFConfigurator.ViewModels
         public string PreviewLabel
         {
             get => _previewLabel;
-            private set { _previewLabel = value; RaisePropertyChanged(); }
+            private set
+            {
+                _previewLabel = value;
+                RaisePropertyChanged();
+            }
         }
 
         /// <summary>Selected value of the option the Preview Window is currently showing.</summary>
         public string PreviewValue
         {
             get => _previewValue;
-            private set { _previewValue = value; RaisePropertyChanged(); }
+            private set
+            {
+                _previewValue = value;
+                RaisePropertyChanged();
+            }
         }
 
         /// <summary>Blanks the Preview Window - nothing selected, nothing shown.</summary>
@@ -90,17 +102,43 @@ namespace LAFConfigurator.ViewModels
         // the direction photo.
         private string InfeedPhoto()
         {
-            if (!DirRH && InfeedTT) return "P1";
-            if (!DirRH && InfeedCon) return "P3";
+            if (!DirRH && InfeedTT)
+                return "P1";
+            if (!DirRH && InfeedCon)
+                return "P3";
             return DirectionPhoto();
         }
 
         // Tank photo (uses direction + infeed). Unlisted combos fall back to the infeed photo.
         private string TankPhoto(int tank)
         {
-            if (tank == 1) { if (!DirRH && InfeedTT) return "P4";  if (!DirRH && InfeedCon) return "P5";  if (DirRH && InfeedTT) return "P6"; }
-            if (tank == 2) { if (!DirRH && InfeedTT) return "P7";  if (!DirRH && InfeedCon) return "P8";  if (DirRH && InfeedTT) return "P9"; }
-            if (tank == 3) { if (!DirRH && InfeedTT) return "P10"; if (!DirRH && InfeedCon) return "P11"; if (DirRH && InfeedTT) return "P12"; }
+            if (tank == 1)
+            {
+                if (!DirRH && InfeedTT)
+                    return "P4";
+                if (!DirRH && InfeedCon)
+                    return "P5";
+                if (DirRH && InfeedTT)
+                    return "P6";
+            }
+            if (tank == 2)
+            {
+                if (!DirRH && InfeedTT)
+                    return "P7";
+                if (!DirRH && InfeedCon)
+                    return "P8";
+                if (DirRH && InfeedTT)
+                    return "P9";
+            }
+            if (tank == 3)
+            {
+                if (!DirRH && InfeedTT)
+                    return "P10";
+                if (!DirRH && InfeedCon)
+                    return "P11";
+                if (DirRH && InfeedTT)
+                    return "P12";
+            }
             return InfeedPhoto();
         }
 
@@ -162,9 +200,7 @@ namespace LAFConfigurator.ViewModels
             Configuration.PropertyChanged += Configuration_PropertyChanged;
         }
 
-
         private readonly ConfigurationValidator _validator = new ConfigurationValidator();
-
 
         private void Save()
         {
@@ -196,7 +232,6 @@ namespace LAFConfigurator.ViewModels
                 MessageBoxImage.Information);
         }
 
-
         public bool ValidateMachineSpecification()
         {
             return !_validator
@@ -221,20 +256,16 @@ namespace LAFConfigurator.ViewModels
             return !errors.Any();
         }
 
-
-
         public bool Is120H
         {
             get => Configuration.Model == "120H";
             set
             {
-                if (value)
-                    Configuration.Model = "120H";
+                if (!value || Configuration.Model == "120H")
+                    return;
 
-                RaisePropertyChanged();
-                RaisePropertyChanged(nameof(Is250H));
-                RaisePropertyChanged(nameof(Is400H));
-                RaisePropertyChanged(nameof(IsRHToLHEnabled));
+                Configuration.Model = "120H";
+                NotifyModelSelections();
             }
         }
 
@@ -243,13 +274,11 @@ namespace LAFConfigurator.ViewModels
             get => Configuration.Model == "250H";
             set
             {
-                if (value)
-                    Configuration.Model = "250H";
+                if (!value || Configuration.Model == "250H")
+                    return;
 
-                RaisePropertyChanged();
-                RaisePropertyChanged(nameof(Is120H));
-                RaisePropertyChanged(nameof(Is400H));
-                RaisePropertyChanged(nameof(IsRHToLHEnabled));
+                Configuration.Model = "250H";
+                NotifyModelSelections();
             }
         }
 
@@ -258,26 +287,79 @@ namespace LAFConfigurator.ViewModels
             get => Configuration.Model == "400H";
             set
             {
-                if (value)
-                {
-                    Configuration.Model = "400H";
+                if (!value || Configuration.Model == "400H")
+                    return;
 
-                    // 400H only supports LH to RH; force it and disable RH to LH.
-                    Configuration.ProductionDirection = "LH to RH";
-                    RaisePropertyChanged(nameof(IsLHToRH));
-                    RaisePropertyChanged(nameof(IsRHToLH));
-                    RaisePropertyChanged(nameof(IsConveyorEnabled));
-                }
-
-                RaisePropertyChanged();
-                RaisePropertyChanged(nameof(Is120H));
-                RaisePropertyChanged(nameof(Is250H));
-                RaisePropertyChanged(nameof(IsRHToLHEnabled));
+                Configuration.Model = "400H";
+                NotifyModelSelections();
             }
         }
 
-        // RH to LH is not available for the 400H model.
-        public bool IsRHToLHEnabled => !Is400H;
+        public bool IsVLAF
+        {
+            get => Configuration.Model == "VLAF";
+            set
+            {
+                if (!value || Configuration.Model == "VLAF")
+                    return;
+
+                Configuration.Model = "VLAF";
+                NotifyModelSelections();
+            }
+        }
+
+        public bool IsHLAF
+        {
+            get => Configuration.Model == "HLAF";
+            set
+            {
+                if (!value || Configuration.Model == "HLAF")
+                    return;
+
+                Configuration.Model = "HLAF";
+                NotifyModelSelections();
+            }
+        }
+
+        public bool IsCLAF
+        {
+            get => Configuration.Model == "CLAF";
+            set
+            {
+                if (!value || Configuration.Model == "CLAF")
+                    return;
+
+                Configuration.Model = "CLAF";
+                NotifyModelSelections();
+            }
+        }
+
+        public bool IsMLAF
+        {
+            get => Configuration.Model == "MLAF";
+            set
+            {
+                if (!value || Configuration.Model == "MLAF")
+                    return;
+
+                Configuration.Model = "MLAF";
+                NotifyModelSelections();
+            }
+        }
+
+        private void NotifyModelSelections()
+        {
+            RaisePropertyChanged(nameof(Is120H));
+            RaisePropertyChanged(nameof(Is250H));
+            RaisePropertyChanged(nameof(Is400H));
+            RaisePropertyChanged(nameof(IsVLAF));
+            RaisePropertyChanged(nameof(IsHLAF));
+            RaisePropertyChanged(nameof(IsCLAF));
+            RaisePropertyChanged(nameof(IsMLAF));
+        }
+
+        // Retained for compatibility with existing bindings; no selection restrictions.
+        public bool IsRHToLHEnabled => true;
 
         public bool IsLHToRH
         {
@@ -306,15 +388,6 @@ namespace LAFConfigurator.ViewModels
 
                 Configuration.ProductionDirection = "RH to LH";
 
-                // Conveyor is not available in the RH to LH direction. If it was selected,
-                // fall back to Turntable so an unsupported combination is never left set.
-                if (Configuration.InfeedMechanism == "Conveyor")
-                {
-                    Configuration.InfeedMechanism = "Turntable";
-                    RaisePropertyChanged(nameof(IsTurntable));
-                    RaisePropertyChanged(nameof(IsConveyor));
-                }
-
                 RaisePropertyChanged();
                 RaisePropertyChanged(nameof(IsLHToRH));
                 RaisePropertyChanged(nameof(IsConveyorEnabled));
@@ -322,16 +395,10 @@ namespace LAFConfigurator.ViewModels
             }
         }
 
-        // Conveyor is only offered in the LH to RH direction; it is disabled for RH to LH.
-        public bool IsConveyorEnabled => !IsRHToLH;
+        // Retained for compatibility with existing bindings.
+        public bool IsConveyorEnabled => true;
 
-        /// <summary>
-        /// Re-raises change notification for EVERY bound property (empty name = "all changed").
-        /// Reset writes Configuration fields DIRECTLY, bypassing the setters, so without this the
-        /// computed/enabled bindings (e.g. IsConveyorEnabled) never re-evaluate and a control left
-        /// disabled by a prior selection - the Conveyor radio greyed out by RH to LH - stays
-        /// disabled after reset. Call this after any bulk change to the Configuration.
-        /// </summary>
+        /// <summary>Refreshes all bindings after a bulk configuration change.</summary>
         public void RefreshAllBindings()
         {
             RaisePropertyChanged(string.Empty);
@@ -609,16 +676,14 @@ namespace LAFConfigurator.ViewModels
             }
         }
 
-        private void Configuration_PropertyChanged( object sender, 
+        private void Configuration_PropertyChanged( object sender,
             System.ComponentModel.PropertyChangedEventArgs e)
         {
             switch (e.PropertyName)
             {
                 case nameof(MachineConfiguration.Model):
 
-                    RaisePropertyChanged(nameof(Is120H));
-                    RaisePropertyChanged(nameof(Is250H));
-                    RaisePropertyChanged(nameof(Is400H));
+                    NotifyModelSelections();
                     break;
 
                 case nameof(MachineConfiguration.ProductionDirection):
