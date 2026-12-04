@@ -69,7 +69,7 @@
                 <Border BorderBrush="{StaticResource BorderBrushSoft}"
                     BorderThickness="1"
                     CornerRadius="8"
-                    Padding="16" Width="1364"
+                    Padding="16" Width="1000" Height="880"  
                     HorizontalAlignment="Left"
                     VerticalAlignment="Top">
                     <Grid>
@@ -109,10 +109,13 @@
                         <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
                             <RadioButton Content="Laminar Air Flow Cabinet"
                                      GroupName="Machine"
-                                     IsChecked="{Binding Configuration.ChoiceMachine0, Mode=TwoWay}"/>
+                                     IsChecked="{Binding Configuration.ChoiceMachine0, Mode=TwoWay}"
+                                     />
                             <RadioButton Content="Bio Safety Cabinet"
                                      GroupName="Machine"
-                                     IsChecked="{Binding Configuration.ChoiceMachine1, Mode=TwoWay}"/>
+                                     IsChecked="{Binding Configuration.ChoiceMachine1, Mode=TwoWay}"
+                                     IsEnabled="False"
+                                     />
                         </StackPanel>
                         <TextBlock Grid.Row="2"
                                Text="Model"
@@ -121,16 +124,20 @@
                         <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
                             <RadioButton Content="VLAF"
                                      GroupName="Model"
-                                     IsChecked="{Binding Configuration.ChoiceModel0, Mode=TwoWay}"/>
+                                     IsChecked="{Binding Configuration.ChoiceModel0, Mode=TwoWay}"
+                                     IsEnabled="True"/>
                             <RadioButton Content="HLAF"
                                      GroupName="Model"
-                                     IsChecked="{Binding Configuration.ChoiceModel1, Mode=TwoWay}"/>
+                                     IsChecked="{Binding Configuration.ChoiceModel1, Mode=TwoWay}"
+                                     IsEnabled="False"/>
                             <RadioButton Content="CLAF"
                                      GroupName="Model"
-                                     IsChecked="{Binding Configuration.ChoiceModel2, Mode=TwoWay}"/>
+                                     IsChecked="{Binding Configuration.ChoiceModel2, Mode=TwoWay}"
+                                     IsEnabled="False"/>
                             <RadioButton Content="MLAF"
                                      GroupName="Model"
-                                     IsChecked="{Binding Configuration.ChoiceModel3, Mode=TwoWay}"/>
+                                     IsChecked="{Binding Configuration.ChoiceModel3, Mode=TwoWay}"
+                                     IsEnabled="False"/>
                         </StackPanel>
                         <TextBlock Grid.Row="3"
                                Text="Working area"
@@ -254,7 +261,8 @@
                             <RadioButton Style="{StaticResource Segment}"
                                      Content="Epoxy coated steel"
                                      GroupName="MainBodyMaterial"
-                                     IsChecked="{Binding Configuration.ChoiceMainBodyMaterial0, Mode=TwoWay}"
+                                     IsChecked="{Binding Configuration.ChoiceMainBodyMaterial0, Mode=TwoWay}
+                                        "
                                      Margin="0,0,5,0"/>
                             <RadioButton Style="{StaticResource Segment}"
                                      Content="SS 316L"
