@@ -261,8 +261,7 @@
                             <RadioButton Style="{StaticResource Segment}"
                                      Content="Epoxy coated steel"
                                      GroupName="MainBodyMaterial"
-                                     IsChecked="{Binding Configuration.ChoiceMainBodyMaterial0, Mode=TwoWay}
-                                        "
+                                     IsChecked="{Binding Configuration.ChoiceMainBodyMaterial0, Mode=TwoWay}"
                                      Margin="0,0,5,0"/>
                             <RadioButton Style="{StaticResource Segment}"
                                      Content="SS 316L"

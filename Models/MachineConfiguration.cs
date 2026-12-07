@@ -27,21 +27,21 @@ namespace LAFConfigurator.Models
             set => SetField(ref _machineRemarks, value);
         }
 
-        private string _model = "";
-        public string Model
-        {
-            get => _model;
-            set
-            {
-                if (SetField(ref _model, value))
-                {
-                    RaisePropertyChanged(nameof(ChoiceModel0));
-                    RaisePropertyChanged(nameof(ChoiceModel1));
-                    RaisePropertyChanged(nameof(ChoiceModel2));
-                    RaisePropertyChanged(nameof(ChoiceModel3));
-                }
-            }
-        }
+        private string _model = "VLAF";
+        public string Model { get; set; } = "";
+       // {
+         //   get => _model;
+           // set
+            //{
+              //  if (SetField(ref _model, value))
+                //{
+                  //  RaisePropertyChanged(nameof(ChoiceModel0));
+                    //RaisePropertyChanged(nameof(ChoiceModel1));
+                    //RaisePropertyChanged(nameof(ChoiceModel2));
+                    //RaisePropertyChanged(nameof(ChoiceModel3));
+                //}
+            //}
+        //}
 
         private string _productionDirection;
         public string ProductionDirection
@@ -606,7 +606,7 @@ namespace LAFConfigurator.Models
             WorkOrderNumber = "";
             CustomerName = "";
             MachineRemarks = "";
-            Model = "";
+            Model = "VLAF";
             ProductionDirection = "";
             InfeedMechanism = "";
             TankCount = 0;
