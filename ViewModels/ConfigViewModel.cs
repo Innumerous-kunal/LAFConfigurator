@@ -248,8 +248,9 @@ namespace LAFConfigurator.ViewModels
             Configuration.PropertyChanged += Configuration_PropertyChanged;
 
             InitialiseOutputFolder();
-             private void InitialiseOutputFolder()
-             {
+        }  
+        private void InitialiseOutputFolder()
+        {
                 if (!string.IsNullOrWhiteSpace(ApplicationState.SelectedFolder))
                 return;
 
@@ -262,7 +263,7 @@ namespace LAFConfigurator.ViewModels
                     LAFConfigurator.Services.Infrastructure.LoggerService.Warning("ConfigPage",
                     "Could not read the output folder from Settings.json: " + ex.Message);
                 }
-             }
+        }
             private void BrowseFolder(object obj)
             {
             // Shell dialog first: owned by the main window, so it opens centred on the
@@ -319,7 +320,7 @@ namespace LAFConfigurator.ViewModels
                     LAFConfigurator.Services.Infrastructure.ProgressService.Report(
                     -1, "Terminating - waiting for the current step to finish...");
                 }
-        }
+        
 
         private readonly ConfigurationValidator _validator = new ConfigurationValidator();
 
@@ -340,7 +341,7 @@ namespace LAFConfigurator.ViewModels
         {
             return _validator.Validate(Configuration);
         }
-    }
+    
 
         public bool Is120H
         {

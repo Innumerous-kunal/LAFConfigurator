@@ -2,7 +2,7 @@
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="d"
       x:Class="LAFConfigurator.Views.ConfigPage"
-      Background="White"
+      Background="{StaticResource PageBrush}"
       Title="ConfigPage" d:DesignHeight="800" d:DesignWidth="1400"
       >
     <Page.Resources>
@@ -60,92 +60,99 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <ScrollViewer  Grid.Row="0"
-                    VerticalScrollBarVisibility= "Auto"
-                    HorizontalScrollBarVisibility="Disabled"
-                    VerticalAlignment="Stretch"
-                    Background="White" >
-            <StackPanel Margin="0" MaxWidth="1600" RenderTransformOrigin="0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
-                <Border BorderBrush="{StaticResource BorderBrushSoft}"
-                    BorderThickness="1"
-                    CornerRadius="8"
-                    Padding="16" Width="1000" Height="880"  
-                    HorizontalAlignment="Left"
-                    VerticalAlignment="Top">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="205"/>
-                            <ColumnDefinition/>
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-                        <TextBlock
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="1000"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <Border Grid.Row="0" Grid.Column="0"
+                Background="White"
+                BorderBrush="{StaticResource BorderBrushSoft}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="16"
+                Width="1000"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Stretch">
+            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          VerticalAlignment="Stretch"
+                          HorizontalAlignment="Stretch"
+                          Background="Transparent">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="205"/>
+                        <ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock
                                Text="Work order number"
                                Foreground="{StaticResource BrandBlue}"
                                Margin="0,0,10,0" Height="22"/>
-                        <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
-                            <TextBox Width="200"
+                    <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
+                        <TextBox Width="200"
                                  ToolTip="WorkOrderNumber"
                                  Text="{Binding Configuration.WorkOrderNumber, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  Margin="0,0,8,0"/>
-                        </StackPanel>
-                        <TextBlock Grid.Row="1"
+                    </StackPanel>
+                    <TextBlock Grid.Row="1"
                                Text="Machine"
                                Foreground="{StaticResource BrandBlue}"
                                Margin="0,0,10,0" Height="21"/>
-                        <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
-                            <RadioButton Content="Laminar Air Flow Cabinet"
+                    <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
+                        <RadioButton Content="Laminar Air Flow Cabinet"
                                      GroupName="Machine"
                                      IsChecked="{Binding Configuration.ChoiceMachine0, Mode=TwoWay}"
                                      />
-                            <RadioButton Content="Bio Safety Cabinet"
+                        <RadioButton Content="Bio Safety Cabinet"
                                      GroupName="Machine"
                                      IsChecked="{Binding Configuration.ChoiceMachine1, Mode=TwoWay}"
                                      IsEnabled="False"
                                      />
-                        </StackPanel>
-                        <TextBlock Grid.Row="2"
+                    </StackPanel>
+                    <TextBlock Grid.Row="2"
                                Text="Model"
                                Foreground="{StaticResource BrandBlue}"
                                Margin="0,0,10,0" Height="22"/>
-                        <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
-                            <RadioButton Content="VLAF"
+                    <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
+                        <RadioButton Content="VLAF"
                                      GroupName="Model"
                                      IsChecked="{Binding Configuration.ChoiceModel0, Mode=TwoWay}"
                                      IsEnabled="True"/>
-                            <RadioButton Content="HLAF"
+                        <RadioButton Content="HLAF"
                                      GroupName="Model"
                                      IsChecked="{Binding Configuration.ChoiceModel1, Mode=TwoWay}"
                                      IsEnabled="False"/>
-                            <RadioButton Content="CLAF"
+                        <RadioButton Content="CLAF"
                                      GroupName="Model"
                                      IsChecked="{Binding Configuration.ChoiceModel2, Mode=TwoWay}"
                                      IsEnabled="False"/>
-                            <RadioButton Content="MLAF"
+                        <RadioButton Content="MLAF"
                                      GroupName="Model"
                                      IsChecked="{Binding Configuration.ChoiceModel3, Mode=TwoWay}"
                                      IsEnabled="False"/>
-                        </StackPanel>
-                        <TextBlock Grid.Row="3"
+                    </StackPanel>
+                    <TextBlock Grid.Row="3"
                                Text="Working area"
                                Foreground="{StaticResource BrandBlue}"
                                Margin="0,0,10,0" Height="21"/>
-                        <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
-                            <TextBlock Text="(W, D, H) =" Margin="0,0,10,0"/>
-                            <TextBox Width="90"
+                    <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
+                        <TextBlock Text="(W, D, H) =" Margin="0,0,10,0"/>
+                        <TextBox Width="90"
                                  ToolTip="WorkingWidth"
                                  Text="{Binding Configuration.WorkingWidth, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  Margin="0,0,8,0"
@@ -154,7 +161,7 @@
                                  PreviewTextInput="Numeric_PreviewTextInput"
                                  DataObject.Pasting="Numeric_Pasting"    
                                  />
-                            <TextBox Width="90"
+                        <TextBox Width="90"
                                  ToolTip="WorkingDepth"
                                  Text="{Binding Configuration.WorkingDepth, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  Margin="0,0,8,0"
@@ -163,7 +170,7 @@
                                  PreviewTextInput="Numeric_PreviewTextInput"
                                  DataObject.Pasting="Numeric_Pasting" 
                                  />
-                            <TextBox Width="90"
+                        <TextBox Width="90"
                                  ToolTip="WorkingHeight"
                                  Text="{Binding Configuration.WorkingHeight, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  Margin="0,0,8,0"
@@ -172,15 +179,15 @@
                                  PreviewTextInput="Numeric_PreviewTextInput"
                                  DataObject.Pasting="Numeric_Pasting"    
                                  />
-                            <TextBlock Text="inch"/>
-                        </StackPanel>
-                        <TextBlock Grid.Row="4"
+                        <TextBlock Text="inch"/>
+                    </StackPanel>
+                    <TextBlock Grid.Row="4"
                                Text="Working surface height"
                                Foreground="{StaticResource BrandBlue}"
                                Margin="0,0,10,0" Height="21"
                                />
-                        <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
-                            <TextBox Width="115"
+                    <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
+                        <TextBox Width="115"
                                  ToolTip="WorkingSurfaceHeight"
                                  Text="{Binding Configuration.WorkingSurfaceHeight, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  Margin="0,0,8,0"
@@ -188,76 +195,76 @@
                                  PreviewTextInput="Numeric_PreviewTextInput"
                                  DataObject.Pasting="Numeric_Pasting"
                                  />
-                            <TextBlock Text="inch"/>
-                        </StackPanel>
-                        <TextBlock Grid.Row="5"
+                        <TextBlock Text="inch"/>
+                    </StackPanel>
+                    <TextBlock Grid.Row="5"
                                Text="Pre-filter size"
                                Foreground="{StaticResource BrandBlue}"
                                Margin="0,0,10,0" Height="21"/>
-                        <StackPanel Grid.Row="5" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
-                            <RadioButton Content="&gt;1 µm"
+                    <StackPanel Grid.Row="5" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
+                        <RadioButton Content="&gt;1 µm"
                                      GroupName="PreFilterSize"
                                      IsChecked="{Binding Configuration.ChoicePreFilterSize0, Mode=TwoWay}"/>
-                            <RadioButton Content="&gt;3 µm"
+                        <RadioButton Content="&gt;3 µm"
                                      GroupName="PreFilterSize"
                                      IsChecked="{Binding Configuration.ChoicePreFilterSize1, Mode=TwoWay}"/>
-                            <RadioButton Content="&gt;5 µm"
+                        <RadioButton Content="&gt;5 µm"
                                      GroupName="PreFilterSize"
                                      IsChecked="{Binding Configuration.ChoicePreFilterSize2, Mode=TwoWay}"/>
-                        </StackPanel>
-                        <TextBlock Grid.Row="6"
+                    </StackPanel>
+                    <TextBlock Grid.Row="6"
                                Text="Main filter"
                                Foreground="{StaticResource BrandBlue}"
                                Margin="0,0,10,0" Height="21"/>
-                        <StackPanel Grid.Row="6" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
-                            <RadioButton Content="HEPA"
+                    <StackPanel Grid.Row="6" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
+                        <RadioButton Content="HEPA"
                                      GroupName="MainFilter"
                                      IsChecked="{Binding Configuration.ChoiceMainFilter0, Mode=TwoWay}"/>
-                        </StackPanel>
-                        <TextBlock Grid.Row="7"
+                    </StackPanel>
+                    <TextBlock Grid.Row="7"
                                Text="Air Cleanliness Class"
                                Foreground="{StaticResource BrandBlue}"
                                Margin="0,0,10,0" Height="22"/>
-                        <StackPanel Grid.Row="7" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
-                            <ComboBox Width="180"
+                    <StackPanel Grid.Row="7" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
+                        <ComboBox Width="180"
                                   Height="34"
                                   Style="{StaticResource RoundedComboBox}"
                                   SelectedValuePath="Content"
                                   Tag="Select ISO Class"
                                   SelectedIndex="-1"    
                                   SelectedValue="{Binding Configuration.AirCleanlinessClass, Mode=TwoWay}">
-                                <ComboBoxItem Content="ISO 1"/>
-                                <ComboBoxItem Content="ISO 2"/>
-                                <ComboBoxItem Content="ISO 3 (Class 1)"/>
-                                <ComboBoxItem Content="ISO 4 (Class 10)"/>
-                                <ComboBoxItem Content="ISO 5 (Class 100)"/>
-                                <ComboBoxItem Content="ISO 6 (Class 1,000)"/>
-                                <ComboBoxItem Content="ISO 7 (Class 10,000)"/>
-                                <ComboBoxItem Content="ISO 8 (Class 100,000)"/>
-                                <ComboBoxItem Content="ISO 9 "/>
-                            </ComboBox>
-                        </StackPanel>
-                        <TextBlock Grid.Row="8"
+                            <ComboBoxItem Content="ISO 1"/>
+                            <ComboBoxItem Content="ISO 2"/>
+                            <ComboBoxItem Content="ISO 3 (Class 1)"/>
+                            <ComboBoxItem Content="ISO 4 (Class 10)"/>
+                            <ComboBoxItem Content="ISO 5 (Class 100)"/>
+                            <ComboBoxItem Content="ISO 6 (Class 1,000)"/>
+                            <ComboBoxItem Content="ISO 7 (Class 10,000)"/>
+                            <ComboBoxItem Content="ISO 8 (Class 100,000)"/>
+                            <ComboBoxItem Content="ISO 9 "/>
+                        </ComboBox>
+                    </StackPanel>
+                    <TextBlock Grid.Row="8"
                                Text="Airflow Velocity"
                                Foreground="{StaticResource BrandBlue}"
                                Margin="0,0,10,0" Height="21"/>
-                        <StackPanel Grid.Row="8" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
-                            <RadioButton Content="60 fpm"
+                    <StackPanel Grid.Row="8" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
+                        <RadioButton Content="60 fpm"
                                      GroupName="AirflowVelocity"
                                      IsChecked="{Binding Configuration.ChoiceAirflowVelocity0, Mode=TwoWay}"/>
-                            <RadioButton Content="90 fpm"
+                        <RadioButton Content="90 fpm"
                                      GroupName="AirflowVelocity"
                                      IsChecked="{Binding Configuration.ChoiceAirflowVelocity1, Mode=TwoWay}"/>
-                            <RadioButton Content="100 fpm"
+                        <RadioButton Content="100 fpm"
                                      GroupName="AirflowVelocity"
                                      IsChecked="{Binding Configuration.ChoiceAirflowVelocity2, Mode=TwoWay}"/>
-                        </StackPanel>
-                        <TextBlock Grid.Row="9"
+                    </StackPanel>
+                    <TextBlock Grid.Row="9"
                                Text="Airflow Volume"
                                Foreground="{StaticResource BrandBlue}"
                                Margin="0,0,10,0" Height="21"/>
-                        <StackPanel Grid.Row="9" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
-                            <TextBox Width="110"
+                    <StackPanel Grid.Row="9" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
+                        <TextBox Width="110"
                                  ToolTip="AirflowVolume"
                                  Text="{Binding Configuration.AirflowVolume, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  Margin="0,0,8,0"
@@ -265,142 +272,178 @@
                                  PreviewTextInput="Numeric_PreviewTextInput"
                                  DataObject.Pasting="Numeric_Pasting"
                                  />
-                            <TextBlock Text="cfm"/>
-                        </StackPanel>
-                        <TextBlock Grid.Row="10"
+                        <TextBlock Text="cfm"/>
+                    </StackPanel>
+                    <TextBlock Grid.Row="10"
                                Text="MOC- Main body"
                                Foreground="{StaticResource BrandBlue}"
                                Margin="0,0,10,0" Height="22"/>
-                        <StackPanel Grid.Row="10" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
-                            <RadioButton Style="{StaticResource Segment}"
+                    <StackPanel Grid.Row="10" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
+                        <RadioButton Style="{StaticResource Segment}"
                                      Content="Epoxy coated steel"
                                      GroupName="MainBodyMaterial"
                                      IsChecked="{Binding Configuration.ChoiceMainBodyMaterial0, Mode=TwoWay}"
                                      Margin="0,0,5,0"/>
-                            <RadioButton Style="{StaticResource Segment}"
+                        <RadioButton Style="{StaticResource Segment}"
                                      Content="SS 316L"
                                      GroupName="MainBodyMaterial"
                                      IsChecked="{Binding Configuration.ChoiceMainBodyMaterial1, Mode=TwoWay}"
                                      Margin="0,0,5,0"/>
-                        </StackPanel>
-                        <TextBlock Grid.Row="11"
+                    </StackPanel>
+                    <TextBlock Grid.Row="11"
                                Text="MOC- Worktable"
                                Foreground="{StaticResource BrandBlue}"
                                Margin="0,0,10,0" Height="21"/>
-                        <StackPanel Grid.Row="11" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
-                            <RadioButton Style="{StaticResource Segment}"
+                    <StackPanel Grid.Row="11" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
+                        <RadioButton Style="{StaticResource Segment}"
                                      Content="SS 304"
                                      GroupName="WorktableMaterial"
                                      IsChecked="{Binding Configuration.ChoiceWorktableMaterial0, Mode=TwoWay}"
                                      Margin="0,0,5,0"/>
-                            <RadioButton Style="{StaticResource Segment}"
+                        <RadioButton Style="{StaticResource Segment}"
                                      Content="Tempered Glass"
                                      GroupName="WorktableMaterial"
                                      IsChecked="{Binding Configuration.ChoiceWorktableMaterial1, Mode=TwoWay}"
                                      Margin="0,0,5,0"/>
-                        </StackPanel>
-                        <TextBlock Grid.Row="12"
+                    </StackPanel>
+                    <TextBlock Grid.Row="12"
                                Text="MOC- Side Walls"
                                Foreground="{StaticResource BrandBlue}"
                                Margin="0,0,10,0" Height="21"/>
-                        <StackPanel Grid.Row="12" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
-                            <RadioButton Style="{StaticResource Segment}"
+                    <StackPanel Grid.Row="12" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
+                        <RadioButton Style="{StaticResource Segment}"
                                      Content="SS 304"
                                      GroupName="SideWallMaterial"
                                      IsChecked="{Binding Configuration.ChoiceSideWallMaterial0, Mode=TwoWay}"
                                      Margin="0,0,5,0"/>
-                            <RadioButton Style="{StaticResource Segment}"
+                        <RadioButton Style="{StaticResource Segment}"
                                      Content="Tempered Glass"
                                      GroupName="SideWallMaterial"
                                      IsChecked="{Binding Configuration.ChoiceSideWallMaterial1, Mode=TwoWay}"
                                      Margin="0,0,5,0"/>
-                        </StackPanel>
-                    </Grid>
-                </Border>
-            </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+        </Border>
 
-        </ScrollViewer>
+        <Border Grid.Row="1" Grid.Column="0"
+                Background="White"
+                BorderBrush="{StaticResource BorderBrushSoft}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="16"
+                Margin="0,10,0,5"
+                Width="1000"
+                HorizontalAlignment="Left">
+            <Grid>
 
-        <Grid Grid.Row="1" Margin="0,10,0,0">
+                <Grid.Resources>
+                    <BooleanToVisibilityConverter x:Key="GenerationBoolToVis"/>
+                </Grid.Resources>
 
-            <Grid.Resources>
-                <BooleanToVisibilityConverter x:Key="GenerationBoolToVis"/>
-            </Grid.Resources>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
 
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-            </Grid.RowDefinitions>
+                <!-- Output folder selection -->
+                <Grid Grid.Row="0" Margin="0,0,0,10">
 
-            <!-- Output folder selection -->
-            <Grid Grid.Row="0" Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
 
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0"
+                       Text="Output folder :"
+                       FontWeight="SemiBold"
+                       VerticalAlignment="Center"
+                       Margin="0,0,10,0"/>
 
-                <TextBlock Grid.Column="0"
-                   Text="Output folder :"
-                   FontWeight="SemiBold"
-                   VerticalAlignment="Center"
-                   Margin="0,0,10,0"/>
+                    <TextBox Grid.Column="1"
+                     Style="{StaticResource RoundedTextBox}"
+                     Height="35"
+                     IsReadOnly="True"
+                     Background="#F0F2F5"
+                     Margin="0,0,10,0"
+                     Text="{Binding SelectedOutputFolder, Mode=OneWay}"
+                     ToolTip="{Binding SelectedOutputFolder}"/>
 
-                <TextBox Grid.Column="1"
-                 Style="{StaticResource RoundedTextBox}"
-                 Height="35"
-                 IsReadOnly="True"
-                 Background="#F0F2F5"
-                 Margin="0,0,10,0"
-                 Text="{Binding SelectedOutputFolder, Mode=OneWay}"
-                 ToolTip="{Binding SelectedOutputFolder}"/>
+                    <Button Grid.Column="2"
+                    Style="{StaticResource SecondaryButton}"
+                    Content="Select Folder"
+                    Width="130"
+                    Height="35"
+                    Command="{Binding BrowseFolderCommand}"/>
 
-                <Button Grid.Column="2"
-                Style="{StaticResource SecondaryButton}"
-                Content="Select Folder"
-                Width="130"
-                Height="35"
-                Command="{Binding BrowseFolderCommand}"/>
+                </Grid>
+
+                <!-- Save and generation buttons -->
+                <Grid Grid.Row="1"
+                      Margin="0,0,0,0"
+                      >
+
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Button Grid.Column="0"
+                    Style="{StaticResource SecondaryButton}"
+                    Content="Save Progress"
+                    Height="42"
+                    Margin="0,0,8,0"
+                    Click="Save_Click"/>
+
+                    <Button Grid.Column="1"
+                    Style="{StaticResource PrimaryButton}"
+                    Content="Generate"
+                    Height="42"
+                    Margin="8,0,0,0"
+                    Command="{Binding GenerateCommand}"
+                    Visibility="{Binding IsNotGenerating,
+                        Converter={StaticResource GenerationBoolToVis}}"/>
+
+                    <Button Grid.Column="1"
+                    Style="{StaticResource DangerSolidButton}"
+                    Content="Terminate Generation"
+                    Height="42"
+                    Margin="8,0,0,0"
+                    Command="{Binding TerminateCommand}"
+                    Visibility="{Binding IsGenerating,
+                        Converter={StaticResource GenerationBoolToVis}}"/>
+
+                </Grid>
 
             </Grid>
+        </Border>
 
-            <!-- Save and generation buttons -->
-            <Grid Grid.Row="1">
-
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-
-                <Button Grid.Column="0"
-                Style="{StaticResource SecondaryButton}"
-                Content="Save Progress"
-                Height="42"
-                Margin="0,0,8,0"
-                Click="Save_Click"/>
-
-                <Button Grid.Column="1"
-                Style="{StaticResource PrimaryButton}"
-                Content="Generate"
-                Height="42"
-                Margin="8,0,0,0"
-                Command="{Binding GenerateCommand}"
-                Visibility="{Binding IsNotGenerating,
-                    Converter={StaticResource GenerationBoolToVis}}"/>
-
-                <Button Grid.Column="1"
-                Style="{StaticResource DangerSolidButton}"
-                Content="Terminate Generation"
-                Height="42"
-                Margin="8,0,0,0"
-                Command="{Binding TerminateCommand}"
-                Visibility="{Binding IsGenerating,
-                    Converter={StaticResource GenerationBoolToVis}}"/>
-
+        <!-- Preview window -->
+        <Border Grid.Row="0" Grid.RowSpan="2" Grid.Column="1"
+                Background="White"
+                BorderBrush="{StaticResource BorderBrushSoft}"
+                BorderThickness="1" CornerRadius="8"
+                Padding="16" Margin="10,0,5,5">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <TextBlock Text="Preview Window"
+                           HorizontalAlignment="Center"
+                           Foreground="{StaticResource BrandBlue}"
+                           FontWeight="SemiBold" Margin="0,0,0,12"/>
+                <Image Grid.Row="1" Source="{Binding PreviewImage}"
+                       Stretch="Uniform" HorizontalAlignment="Stretch"
+                       VerticalAlignment="Stretch"/>
+                <StackPanel Grid.Row="2" Margin="0,12,0,0">
+                    <TextBlock Text="{Binding PreviewLabel}" FontWeight="SemiBold"
+                               Foreground="{StaticResource BrandBlue}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding PreviewValue}" TextWrapping="Wrap"/>
+                </StackPanel>
             </Grid>
-
-        </Grid>
-
+        </Border>
     </Grid>
 </Page>

@@ -215,7 +215,7 @@
                             Click="TopReset_Click"/>
                 </Grid>
 
-                <Frame x:Name="MainFrame" NavigationUIVisibility="Hidden" Background="White" />
+                <Frame x:Name="MainFrame" NavigationUIVisibility="Hidden" Background="{StaticResource PageBrush}" />
             </DockPanel>
         </Grid>
     </Grid>

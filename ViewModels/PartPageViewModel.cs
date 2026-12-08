@@ -496,7 +496,7 @@ namespace LAFConfigurator.ViewModels
                 case GenerationType.OnlyChangeParts:
 
                     machineErrors.AddRange(
-                        configVm.GetMachineValidationPartPrerequisites());
+                        configVm.GetMachineValidationErrors());
 
                     partErrors.AddRange(
                         GetChangePartValidationErrors());
