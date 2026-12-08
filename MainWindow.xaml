@@ -199,32 +199,12 @@
                         </TabControl.Resources>
 
                         <TabItem Header="Specification" />
-                        <TabItem Header="Change Part Selection" />
-
+                        
                     </TabControl>
 
                     <!-- Back belongs to the Change Part Selection page only, so it appears with
                          that tab and is hidden on Specification. -->
-                    <Button x:Name="BtnTopBack"
-                            Grid.Column="1"
-                            Content="← Back"
-                            Width="100"
-                            Height="32"
-                            VerticalAlignment="Center"
-                            Click="TopBack_Click">
-                        <Button.Style>
-                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding SelectedIndex, ElementName=MainTabControl}" Value="1">
-                                        <Setter Property="Visibility" Value="Visible"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Button.Style>
-                    </Button>
-
-                    <Button x:Name="BtnTopReset"
+                            <Button x:Name="BtnTopReset"
                             Grid.Column="2"
                             Style="{StaticResource DangerButton}"
                             Content="⟳ Reset"

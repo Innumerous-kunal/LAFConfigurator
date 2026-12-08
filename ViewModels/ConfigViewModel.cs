@@ -7,6 +7,10 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Windows;
 using System.Windows.Input;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using LAFConfigurator.Services.Infrastructure;
 
 namespace LAFConfigurator.ViewModels
 {
@@ -190,14 +194,131 @@ namespace LAFConfigurator.ViewModels
         }
 
         public ICommand SaveCommand { get; }
-        public ICommand NextCommand { get; }
+        public ICommand GenerateCommand { get; }
+        public ICommand TerminateCommand { get; }
+        public ICommand BrowseFolderCommand { get; }
+
+        private bool _isGenerating;
+
+        public bool IsGenerating
+        {
+            get => _isGenerating;
+            private set
+            {
+                if (_isGenerating == value)
+                    return;
+
+                _isGenerating = value;
+
+                RaisePropertyChanged();
+                RaisePropertyChanged(nameof(IsNotGenerating));
+
+                CommandManager.InvalidateRequerySuggested();
+            }
+        }
+
+        public bool IsNotGenerating => !_isGenerating;
+
+        public string SelectedOutputFolder
+        {
+            get => ApplicationState.SelectedFolder;
+            private set
+            {
+                ApplicationState.SelectedFolder = value;
+                RaisePropertyChanged();
+            }
+        }
 
         public ConfigViewModel()
         {
             SaveCommand = new RelayCommand(_ => Save(), _ => true);
-            NextCommand = new RelayCommand(_ => Next(), _ => true);
+
+            GenerateCommand = new RelayCommand(
+            _ => Generate(),
+            _ => !IsGenerating);
+
+            TerminateCommand = new RelayCommand(
+            _ => Terminate(),
+            _ => IsGenerating);
+
+            BrowseFolderCommand = new RelayCommand(
+            BrowseFolder,
+            _ => !IsGenerating);
 
             Configuration.PropertyChanged += Configuration_PropertyChanged;
+
+            InitialiseOutputFolder();
+             private void InitialiseOutputFolder()
+             {
+                if (!string.IsNullOrWhiteSpace(ApplicationState.SelectedFolder))
+                return;
+
+                try
+                {
+                     SelectedOutputFolder = new SettingsService().Load()?.OutputFolder;
+                }
+                catch (Exception ex)
+                {
+                    LAFConfigurator.Services.Infrastructure.LoggerService.Warning("ConfigPage",
+                    "Could not read the output folder from Settings.json: " + ex.Message);
+                }
+             }
+            private void BrowseFolder(object obj)
+            {
+            // Shell dialog first: owned by the main window, so it opens centred on the
+            // application instead of in the top-left corner like the old tree browser.
+                string picked;
+
+                var owner = System.Windows.Application.Current != null &&
+                        System.Windows.Application.Current.MainWindow != null
+                ? new System.Windows.Interop.WindowInteropHelper(
+                      System.Windows.Application.Current.MainWindow).Handle
+                : IntPtr.Zero;
+
+                bool shellDialogUsed = LAFConfigurator.Services.Infrastructure.ShellFileDialog.PickFolder(
+                owner,
+                "Select the output folder - a subfolder named after the Work Order is created inside it",
+                "Select Folder",
+                SelectedOutputFolder,
+                out picked);
+
+                if (!shellDialogUsed)
+                    {
+                        using (var dlg = new System.Windows.Forms.FolderBrowserDialog())
+                        {
+                            dlg.Description =
+                            "Select the output folder. A subfolder named after the Work Order is created inside it.";
+                            dlg.ShowNewFolderButton = true;
+
+                        if (!string.IsNullOrWhiteSpace(SelectedOutputFolder) &&
+                            Directory.Exists(SelectedOutputFolder))
+                            dlg.SelectedPath = SelectedOutputFolder;
+
+                        if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+                            return;
+
+                    picked = dlg.SelectedPath;
+                        }
+                }
+
+                if (string.IsNullOrWhiteSpace(picked))
+                return;
+
+                SelectedOutputFolder = picked;
+
+                LAFConfigurator.Services.Infrastructure.LoggerService.Log("ConfigPage",
+                "Output folder selected: " + picked);
+
+                // Remember it for next time, without disturbing the rest of Settings.json.
+                new SettingsService().SaveOutputFolder(picked);
+            }
+            private void Terminate()
+                {
+                    LAFConfigurator.Services.Infrastructure.GenerationCancellation.Request();
+
+                    LAFConfigurator.Services.Infrastructure.ProgressService.Report(
+                    -1, "Terminating - waiting for the current step to finish...");
+                }
         }
 
         private readonly ConfigurationValidator _validator = new ConfigurationValidator();
@@ -207,31 +328,7 @@ namespace LAFConfigurator.ViewModels
             ProcessLog.Add($"Saved at {DateTime.Now}");
             MessageBox.Show("Progress saved (simulated)", "Save", MessageBoxButton.OK, MessageBoxImage.Information);
         }
-
-        private void Next()
-        {
-            var errors = GetMachineValidationErrors();
-
-            if (errors.Any())
-            {
-                MessageBox.Show(
-                    string.Join(Environment.NewLine, errors),
-                    "Validation",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Warning);
-
-                return;
-            }
-
-            ProcessLog.Add($"Next clicked at {DateTime.Now}");
-
-            MessageBox.Show(
-                "Proceeding to next step (simulated)",
-                "Next",
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
-        }
-
+               
         public bool ValidateMachineSpecification()
         {
             return !_validator
@@ -243,18 +340,7 @@ namespace LAFConfigurator.ViewModels
         {
             return _validator.Validate(Configuration);
         }
-
-        public List<string> GetMachineValidationPartPrerequisites()
-        {
-            return _validator.ValidateChangePartPrerequisites(Configuration);
-        }
-
-        public bool CanOpenChangeParts(out List<string> errors)
-        {
-            errors = _validator.ValidateChangePartPrerequisites(Configuration);
-
-            return !errors.Any();
-        }
+    }
 
         public bool Is120H
         {
@@ -357,6 +443,150 @@ namespace LAFConfigurator.ViewModels
             RaisePropertyChanged(nameof(IsCLAF));
             RaisePropertyChanged(nameof(IsMLAF));
         }
+
+
+        private async void Generate()
+        {
+            if (IsGenerating)
+                return;
+
+            // Validate machine specification
+            var errors = GetMachineValidationErrors();
+
+            if (errors.Any())
+            {
+                MessageBox.Show(
+                    "Please complete the following:\n\n" +
+                    string.Join("\n", errors),
+                    "Validation",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+
+                return;
+            }
+
+            // Load application settings
+            var settings = new SettingsService().Load();
+
+            if (settings == null)
+            {
+                MessageBox.Show(
+                    "Unable to load application settings.",
+                    "Settings Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+
+                return;
+            }
+
+            // Apply selected output folder
+            if (!string.IsNullOrWhiteSpace(SelectedOutputFolder))
+                settings.OutputFolder = SelectedOutputFolder;
+
+            if (string.IsNullOrWhiteSpace(settings.OutputFolder))
+            {
+                MessageBox.Show(
+                    "Please select an output folder.",
+                    "Output Folder Missing",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+
+                return;
+            }
+
+            LoggerService.Log(
+                "ConfigPage",
+                "Output folder for this run: " + settings.OutputFolder);
+
+            var config = ApplicationState.CurrentConfiguration;
+
+            // No change parts required for LAF.
+            // Keep an empty list for compatibility with GenerationService.
+            var vials = new List<VialSelectionModel>();
+
+            var selectedGenerationType = GenerationType.OnlyMachine;
+
+            ProgressService.Report(0, "Generating...");
+
+            var tcs = new TaskCompletionSource<GenerationResult>();
+
+            var worker = new Thread(() =>
+            {
+                try
+                {
+                    GenerationResult result =
+                        new GenerationService().Execute(
+                            settings,
+                            config,
+                            vials,
+                            selectedGenerationType);
+
+                    tcs.SetResult(result);
+                }
+                catch (Exception ex)
+                {
+                    tcs.SetException(ex);
+                }
+            });
+
+            worker.SetApartmentState(ApartmentState.STA);
+            worker.IsBackground = true;
+
+            IsGenerating = true;
+
+            try
+            {
+                worker.Start();
+
+                GenerationResult result = await tcs.Task;
+
+                bool terminated = GenerationCancellation.IsRequested;
+
+                ProgressService.Report(
+                    100,
+                    terminated ? "Terminated."
+                    : result.Success ? "Completed."
+                    : "Completed with errors.");
+
+                MessageBox.Show(
+                    result.Message +
+                    "\n\nLog file:\n" +
+                    LoggerService.CurrentLogFile,
+
+                    terminated ? "Generation Terminated"
+                    : result.Success ? "Process Completed"
+                    : "Process Completed (with errors)",
+
+                    MessageBoxButton.OK,
+
+                    result.Success
+                        ? MessageBoxImage.Information
+                        : MessageBoxImage.Warning);
+            }
+            catch (Exception ex)
+            {
+                LoggerService.Error("GenerationService", ex);
+
+                ProgressService.Report(
+                    100,
+                    "Stopped with an error.");
+
+                MessageBox.Show(
+                    "The process stopped with an error:\n\n" +
+                    ex.Message +
+                    "\n\nLog file:\n" +
+                    LoggerService.CurrentLogFile,
+
+                    "Generation Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+            finally
+            {
+                IsGenerating = false;
+            }
+        }
+
 
         // Retained for compatibility with existing bindings; no selection restrictions.
         public bool IsRHToLHEnabled => true;

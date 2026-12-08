@@ -15,15 +15,13 @@ namespace LAFConfigurator
     public partial class MainWindow : Window
     {
         private readonly ConfigPage _configPage;
-        private readonly PartPage _partPage;
-
+        
         private readonly ConfigurationFileService _fileService =
                      new ConfigurationFileService();
 
         private bool _isLoadingConfiguration = false;
 
-        private bool _ignoreSelectionChanged;
-
+        
         public MainWindow()
         {
             InitializeComponent();
@@ -31,7 +29,6 @@ namespace LAFConfigurator
             DataContext = new MainViewModel();
 
             _configPage = new ConfigPage();
-            _partPage = new PartPage();
 
             MainFrame.Navigate(_configPage);
 
@@ -49,9 +46,6 @@ namespace LAFConfigurator
     object sender,
     SelectionChangedEventArgs e)
         {
-            if (_ignoreSelectionChanged)
-                return;
-
             if (_isLoadingConfiguration)
                 return;
 
@@ -69,42 +63,7 @@ namespace LAFConfigurator
                     MainFrame.Navigate(_configPage);
                     break;
 
-                case "Change Part Selection":
-
-                    List<string> errors;
-
-                    if (!_configPage.CanOpenChangePartPage(out errors))
-                    {
-                        MessageBox.Show(
-                            "Please complete the following before opening Change Part Selection:\n\n• "
-                            + string.Join("\n• ", errors),
-                            "Required Information",
-                            MessageBoxButton.OK,
-                            MessageBoxImage.Warning);
-
-                        _ignoreSelectionChanged = true;
-
-                        Dispatcher.BeginInvoke(new Action(() =>
-                        {
-                            MainTabControl.SelectedIndex = 0;
-                            _ignoreSelectionChanged = false;
-                        }));
-
-                        return;
-                    }
-
-                    MainFrame.Navigate(_partPage);
-                    break;
             }
-        }
-
-        /// <summary>
-        /// Back lives in the tab strip next to Reset; it returns to the Specification tab.
-        /// </summary>
-        private void TopBack_Click(object sender, RoutedEventArgs e)
-        {
-            if (MainTabControl.SelectedIndex > 0)
-                MainTabControl.SelectedIndex = 0;
         }
 
         /// <summary>
@@ -113,13 +72,7 @@ namespace LAFConfigurator
         /// </summary>
         private void TopReset_Click(object sender, RoutedEventArgs e)
         {
-            if (MainFrame.Content is PartPage)
-            {
-                PartPage.ViewModel.ResetCommand.Execute(null);
-                return;
-            }
-
-            _configPage.ResetFormWithPrompt();
+             _configPage.ResetFormWithPrompt();
         }
 
         private void NewConfiguration_Click(object sender, RoutedEventArgs e)
@@ -143,8 +96,6 @@ namespace LAFConfigurator
 
             // The output folder is an application preference, not part of the configuration
             // document, so a new configuration keeps whatever folder is selected.
-
-            PartPage.ViewModel.Vials.Clear();
 
             //----------------------------------------------------
             // Reset UI
@@ -176,9 +127,7 @@ namespace LAFConfigurator
                     LastGeneratedAssembly = ""
                 },
 
-                MachineConfiguration = ApplicationState.CurrentConfiguration,
-
-                Vials = PartPage.ViewModel.Vials.ToList()
+                MachineConfiguration = ApplicationState.CurrentConfiguration
             };
         }
 
@@ -186,16 +135,6 @@ namespace LAFConfigurator
         {
             ApplicationState.CurrentConfiguration.CopyFrom(file.MachineConfiguration);
 
-            PartPage.ViewModel.Vials.Clear();
-
-            foreach (var vial in file.Vials)
-            {
-                PartPage.ViewModel.Vials.Add(vial);
-            }
-
-            //_configPage.LoadConfigurationToUI();
-
-            PartPage.ViewModel.RefreshSummary();
         }
 
         private void SaveAs_Click(object sender, RoutedEventArgs e)

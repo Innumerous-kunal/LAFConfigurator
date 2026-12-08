@@ -120,16 +120,7 @@ namespace LAFConfigurator.Views
 
             return true;
         }
-
-        public bool CanOpenChangePartPage(out List<string> errors)
-        {
-            //LoadConfigurationToUI();
-            errors = _validator.ValidateChangePartPrerequisites(
-                _vm.Configuration);
-
-            return !errors.Any();
-        }
-
+        
         /// <summary>
         /// Call before writing a loaded configuration onto the form. Applying it sets fields such
         /// as CeilingHeight, whose bindings drive the preview photo - and a load is not a
@@ -198,36 +189,6 @@ namespace LAFConfigurator.Views
                 main.SaveProgress();
             else
                 _vm?.SaveCommand?.Execute(null);
-        }
-
-        #endregion
-
-        #region Next
-
-        private void Next_Click(object sender, RoutedEventArgs e)
-        {
-            if (!ValidateConfiguration())
-                return;
-
-            NavigateToPartPage();
-        }
-
-        private void NavigateToPartPage()
-        {
-            var window = Window.GetWindow(this);
-
-            if (window == null)
-                return;
-
-            var tab =
-                window.FindName("MainTabControl") as TabControl;
-
-            if (tab == null)
-                return;
-
-            PartPage.ViewModel?.RefreshForCurrentModel();
-
-            tab.SelectedIndex = 1;
         }
 
         #endregion
