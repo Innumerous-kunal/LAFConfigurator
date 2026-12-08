@@ -10,7 +10,7 @@
         FontSize="15"
         MinWidth="1200"
         MinHeight="800"
-        Icon="D:\Projects\LAF\LAF Configurator\LAFConfigurator\Assets\INN_Logo.ico">
+        Icon="pack://application:,,,/Assets/INN_AppIcon.ico">
 
     <Grid>
         <Grid.ColumnDefinitions>
@@ -59,7 +59,7 @@
                 </Grid.RowDefinitions>
 
                 <StackPanel Grid.Row="0" Margin="10">
-                    <Image Source="D:\Projects\LAF\LAF Configurator\LAFConfigurator\Assets\INN_Logo.png" 
+                    <Image Source="pack://application:,,,/Assets/INN_Logo.png" 
                            Height="60"
                            Width="200"
                            Margin="0,0,0,20"

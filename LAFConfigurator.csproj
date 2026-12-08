@@ -354,6 +354,7 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\Delete.ico" />
+    <Resource Include="Assets\INN_AppIcon.ico" />
   </ItemGroup>
   <ItemGroup>
     <COMReference Include="stdole">
@@ -398,6 +399,9 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\P10.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets\INN_Logo.png" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <!-- RELEASE only: tidy the deploy folder. Move the helper DLLs into a 'libs' subfolder (the CLR
