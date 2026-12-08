@@ -337,7 +337,7 @@ namespace LAFConfigurator.Models
             }
         }
 
-        private string _mainBodyMaterial = "";
+        private string _mainBodyMaterial = "Epoxy coated steel";
         public string MainBodyMaterial
         {
             get => _mainBodyMaterial;
@@ -600,9 +600,9 @@ namespace LAFConfigurator.Models
             AirCleanlinessClass = "";
             AirflowVelocity = "";
             AirflowVolume = "";
-            MainBodyMaterial = "";
-            WorktableMaterial = "";
-            SideWallMaterial = "";
+            MainBodyMaterial = "Epoxy coated steel";
+            WorktableMaterial = "SS 304";
+            SideWallMaterial = "SS 304";
             WorkOrderNumber = "";
             CustomerName = "";
             MachineRemarks = "";
