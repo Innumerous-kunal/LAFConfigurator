@@ -18,7 +18,9 @@ namespace LAFConfigurator
         // exe). Runs at 'new App()' in the generated Main, before any window or service.
         static App()
         {
+#if PDM
             LAFConfigurator.Services.Infrastructure.PdmAssemblyResolver.Install();
+#endif
         }
     }
 }

@@ -44,6 +44,7 @@ namespace LAFConfigurator.Services
                     "Unable to read Settings.json.");
             }
 
+#if PDM
             if (settings.PDM == null)
             {
                 LoggerService.Error("SettingsService", new Exception(
@@ -51,7 +52,19 @@ namespace LAFConfigurator.Services
                 throw new Exception(
                     "PDM section missing in Settings.json.");
             }
+#else
 
+            if (settings.PDM == null)
+            {
+                settings.PDM = new PdmSettings();
+            }
+
+            settings.PDM.UsePdm = false;
+            settings.PDM.LoadAddIn = false;
+            settings.PDM.RepointToVault = false;
+            settings.PDM.RepointMasterToVault = false;
+
+#endif
             // Apply the log verbosity from settings so the per-item Debug lines are
             // written only when the operator asks for them (VerboseLog=true).
             LoggerService.Verbose = settings.VerboseLog;

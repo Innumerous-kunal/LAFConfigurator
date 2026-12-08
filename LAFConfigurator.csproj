@@ -57,11 +57,22 @@
       (the log then says "No-PDM build" and all numbers are local DBG... placeholders).
       Override on the command line with /p:PdmInteropDll=<full path> if it is somewhere else.
     -->
-    <PdmInteropDll Condition="'$(PdmInteropDll)' == '' And Exists('C:\Program Files\SOLIDWORKS PDM\EPDM.Interop.epdm.dll')">C:\Program Files\SOLIDWORKS PDM\EPDM.Interop.epdm.dll</PdmInteropDll>
-    <PdmInteropDll Condition="'$(PdmInteropDll)' == '' And Exists('C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS PDM\EPDM.Interop.epdm.dll')">C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS PDM\EPDM.Interop.epdm.dll</PdmInteropDll>
-    <HasPdm Condition="'$(PdmInteropDll)' != '' And Exists('$(PdmInteropDll)')">true</HasPdm>
+   <EnablePdm>false</EnablePdm>
+
+    <PdmInteropDll Condition="'$(EnablePdm)' == 'true' And '$(PdmInteropDll)' == '' And Exists('C:\Program Files\SOLIDWORKS PDM\EPDM.Interop.epdm.dll')">C:\Program Files\SOLIDWORKS PDM\EPDM.Interop.epdm.dll</PdmInteropDll>
+
+    <PdmInteropDll Condition="'$(EnablePdm)' == 'true' And '$(PdmInteropDll)' == '' And Exists('C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS PDM\EPDM.Interop.epdm.dll')">C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS PDM\EPDM.Interop.epdm.dll</PdmInteropDll>
+
+    <HasPdm>false</HasPdm>
+
+    <HasPdm Condition="'$(EnablePdm)' == 'true' And '$(PdmInteropDll)' != '' And Exists('$(PdmInteropDll)')">true</HasPdm>
+
     <DefineConstants Condition="'$(HasPdm)' == 'true'">$(DefineConstants);PDM</DefineConstants>
+	  
   </PropertyGroup>
+	
+	
+	
   <ItemGroup>
     <Reference Include="ClosedXML, Version=0.105.1.0, Culture=neutral, PublicKeyToken=fd1eb21b62ae805b, processorArchitecture=MSIL">
       <HintPath>packages\ClosedXML.0.105.1\lib\netstandard2.0\ClosedXML.dll</HintPath>
@@ -75,9 +86,11 @@
     <Reference Include="DocumentFormat.OpenXml.Framework, Version=3.5.1.0, Culture=neutral, PublicKeyToken=8fb06cb64d019a17, processorArchitecture=MSIL">
       <HintPath>packages\DocumentFormat.OpenXml.Framework.3.5.1\lib\net46\DocumentFormat.OpenXml.Framework.dll</HintPath>
     </Reference>
-    <Reference Include="EPDM.Interop.epdm">
+	  
+    <Reference Include="EPDM.Interop.epdm" 
+			   Condition="'$(EnablePdm)' == 'true'">
       <!-- Point at the auto-detected DLL (same probe as HasPdm above). -->
-      <HintPath>C:\SOLIDWORKS 2026 SP02.1\SOLIDWORKS 2026 SP02.1\SWPDMClient\Support\API\Interop\x86\EPDM.Interop.epdm.dll</HintPath>
+      <HintPath>$(PdmInteropDll)</HintPath>
       <!-- EmbedInteropTypes MUST stay False. Embedding the interop types (No-PIA) breaks
            SAFEARRAY-of-struct marshaling, so IEdmBatchUnlock2/BatchGet.AddSelection(ref
            EdmSelItem[]) throws E_INVALIDARG in the marshaler before PDM runs - which is what
@@ -89,6 +102,7 @@
       <SpecificVersion>False</SpecificVersion>
       <Private>False</Private>
     </Reference>
+	  
     <Reference Include="ExcelNumberFormat, Version=1.2.0.0, Culture=neutral, PublicKeyToken=23c6f5d73be07eca, processorArchitecture=MSIL">
       <HintPath>packages\ExcelNumberFormat.1.2.0\lib\net20\ExcelNumberFormat.dll</HintPath>
     </Reference>
