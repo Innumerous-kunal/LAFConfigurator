@@ -151,32 +151,43 @@
                                  Margin="0,0,8,0"
                                  Tag="Enter W value"
                                  HorizontalContentAlignment="Center"
+                                 PreviewTextInput="Numeric_PreviewTextInput"
+                                 DataObject.Pasting="Numeric_Pasting"    
                                  />
                             <TextBox Width="90"
                                  ToolTip="WorkingDepth"
                                  Text="{Binding Configuration.WorkingDepth, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  Margin="0,0,8,0"
                                  Tag="Enter D value"
-                                 HorizontalContentAlignment="Center"/>
+                                 HorizontalContentAlignment="Center"
+                                 PreviewTextInput="Numeric_PreviewTextInput"
+                                 DataObject.Pasting="Numeric_Pasting" 
+                                 />
                             <TextBox Width="90"
                                  ToolTip="WorkingHeight"
                                  Text="{Binding Configuration.WorkingHeight, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  Margin="0,0,8,0"
                                  Tag="Enter H value"
-                                 HorizontalContentAlignment="Center"/>
-                            <TextBlock Text="ft"/>
+                                 HorizontalContentAlignment="Center"
+                                 PreviewTextInput="Numeric_PreviewTextInput"
+                                 DataObject.Pasting="Numeric_Pasting"    
+                                 />
+                            <TextBlock Text="inch"/>
                         </StackPanel>
                         <TextBlock Grid.Row="4"
                                Text="Working surface height"
                                Foreground="{StaticResource BrandBlue}"
-                               Tag="Enter WH value" 
-                               Margin="0,0,10,0" Height="21"/>
+                               Margin="0,0,10,0" Height="21"
+                               />
                         <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
                             <TextBox Width="115"
                                  ToolTip="WorkingSurfaceHeight"
                                  Text="{Binding Configuration.WorkingSurfaceHeight, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  Margin="0,0,8,0"
-                                 Tag="Enter WH value"/>
+                                 Tag="Enter WH value"
+                                 PreviewTextInput="Numeric_PreviewTextInput"
+                                 DataObject.Pasting="Numeric_Pasting"
+                                 />
                             <TextBlock Text="inch"/>
                         </StackPanel>
                         <TextBlock Grid.Row="5"
@@ -250,7 +261,10 @@
                                  ToolTip="AirflowVolume"
                                  Text="{Binding Configuration.AirflowVolume, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  Margin="0,0,8,0"
-                                 Tag="Enter CFM value"/>
+                                 Tag="Enter CFM value"
+                                 PreviewTextInput="Numeric_PreviewTextInput"
+                                 DataObject.Pasting="Numeric_Pasting"
+                                 />
                             <TextBlock Text="cfm"/>
                         </StackPanel>
                         <TextBlock Grid.Row="10"
