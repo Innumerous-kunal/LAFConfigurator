@@ -14,7 +14,7 @@ namespace LAFConfigurator.Services
 
         string VaultName { get; }
 
-        /// <summary>Local path of the vault view ROOT (e.g. "C:\NKP"). Everything under it is IN
+        /// <summary>Local path of the vault view ROOT (e.g. "C:\INN"). Everything under it is IN
         /// the vault; a reference outside it (e.g. a D: library) is out-of-vault. Null offline.</summary>
         string VaultRootPath { get; }
 

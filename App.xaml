@@ -13,28 +13,38 @@
              (blue #4471AB, green #0EC64F, lime #A7DC3F); the rest are neutrals
              chosen to sit with them. Change them here and the whole UI follows.
              ==================================================================== -->
-        <Color x:Key="BrandBlueColor">#4471AB</Color>
+        <!-- Corporate Navy and Orange Theme -->
 
-        <SolidColorBrush x:Key="BrandBlue"      Color="#4471AB"/>
-        <SolidColorBrush x:Key="BrandBlueDark"  Color="#35598A"/>
-        <SolidColorBrush x:Key="BrandBlueTint"  Color="#EAF2FB"/>
-        <SolidColorBrush x:Key="BrandGreen"     Color="#0EC64F"/>
-        <SolidColorBrush x:Key="BrandGreenDark" Color="#0AA845"/>
-        <SolidColorBrush x:Key="BrandLime"      Color="#A7DC3F"/>
+        <Color x:Key="BrandBlueColor">#142D4E</Color>
 
+        <!-- Primary corporate colours -->
+        <SolidColorBrush x:Key="BrandBlue"      Color="#142D4E"/>
+        <SolidColorBrush x:Key="BrandBlueDark"  Color="#0D2039"/>
+        <SolidColorBrush x:Key="BrandBlueTint"  Color="#E8EEF5"/>
+
+        <!-- Orange accents: legacy resource names retained -->
+        <SolidColorBrush x:Key="BrandGreen"     Color="#F57C00"/>
+        <SolidColorBrush x:Key="BrandGreenDark" Color="#D96C00"/>
+        <SolidColorBrush x:Key="BrandLime"      Color="#FFB366"/>
+
+        <!-- Application surfaces -->
         <SolidColorBrush x:Key="SurfaceBrush"   Color="#FFFFFF"/>
-        <SolidColorBrush x:Key="PageBrush"      Color="#F5F7FA"/>
-        <SolidColorBrush x:Key="BorderBrushSoft" Color="#DDE3EC"/>
-        <SolidColorBrush x:Key="TextBrush"      Color="#1F2937"/>
+        <SolidColorBrush x:Key="PageBrush"      Color="#F4F6F9"/>
+        <SolidColorBrush x:Key="BorderBrushSoft" Color="#D5DEE8"/>
+
+        <!-- Typography -->
+        <SolidColorBrush x:Key="TextBrush"      Color="#142D4E"/>
         <SolidColorBrush x:Key="MutedTextBrush" Color="#6B7280"/>
+
+        <!-- Destructive actions -->
         <SolidColorBrush x:Key="DangerBrush"    Color="#C62828"/>
         <SolidColorBrush x:Key="DangerTint"     Color="#FDECEC"/>
 
         <!-- Every button in the application is rounded, not square. The template binds the
              colours, so each button keeps whatever Background/Foreground it sets locally. -->
         <Style TargetType="Button">
-            <Setter Property="Background" Value="#F0F0F0"/>
-            <Setter Property="BorderBrush" Value="#B5B5B5"/>
+            <Setter Property="Background" Value="{StaticResource PageBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BorderBrushSoft}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="10,4"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -70,12 +80,22 @@
 
         <!-- Primary action: the one button on a page that moves the work forward
              (Next, Generate). Solid brand blue. -->
-        <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Background" Value="{StaticResource BrandBlue}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource BrandBlueDark}"/>
-            <Setter Property="Foreground" Value="White"/>
+        <Style x:Key="PrimaryButton"
+       TargetType="Button"
+       BasedOn="{StaticResource {x:Type Button}}">
+
+            <Setter Property="Background"
+            Value="{StaticResource BrandGreen}"/>
+
+            <Setter Property="BorderBrush"
+            Value="{StaticResource BrandGreenDark}"/>
+
+            <Setter Property="Foreground"
+            Value="{StaticResource BrandBlue}"/>
+
             <Setter Property="FontSize" Value="16"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
+
         </Style>
 
         <!-- Secondary action: everything supporting (Save Progress, Select Folder,

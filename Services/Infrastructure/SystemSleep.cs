@@ -9,7 +9,7 @@ namespace LAFConfigurator.Services.Infrastructure
     /// a save, a check-in) can drop the COM session and corrupt or abort the run - one overnight run
     /// only survived because it happened to sleep at PHASE 5. Wrap the whole run:
     ///
-    ///     using (SystemSleep.KeepAwake("NKP generation")) { ...the run... }
+    ///     using (SystemSleep.KeepAwake("INN generation")) { ...the run... }
     ///
     /// Disposing restores normal power behaviour. Fully best-effort: if the Win32 call is
     /// unavailable or fails, it logs and the run proceeds exactly as before.

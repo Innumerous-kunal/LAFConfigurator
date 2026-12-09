@@ -178,7 +178,7 @@ namespace LAFConfigurator.Services.Reporting
                     var _ = System.IO.Packaging.PackUriHelper.UriSchemePack;
                 }
 
-                var uri = new Uri("pack://application:,,,/Assets/NKP_Logo.png");
+                var uri = new Uri("pack://application:,,,/Assets/INN_Logo.png");
 
                 System.Windows.Resources.StreamResourceInfo info =
                     System.Windows.Application.GetResourceStream(uri);
@@ -220,7 +220,7 @@ namespace LAFConfigurator.Services.Reporting
                 LoggerService.Warning("WorkOrderSummary",
                     "Could not draw the logo on the summary (continuing without it): " + ex.Message);
 
-                DrawWrapped("NKP", _title, x, y, width, height, XStringFormats.TopCenter, true,
+                DrawWrapped("INN", _title, x, y, width, height, XStringFormats.TopCenter, true,
                     XBrushes.Black);
             }
         }

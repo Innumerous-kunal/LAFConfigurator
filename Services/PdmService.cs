@@ -43,7 +43,7 @@ public class PdmService : LAFConfigurator.Services.IPdmService
         }
     }
 
-    /// <summary>Local path of the vault view root (e.g. "C:\NKP"); null if unavailable.</summary>
+    /// <summary>Local path of the vault view root (e.g. "C:\INN"); null if unavailable.</summary>
     public string VaultRootPath
     {
         get

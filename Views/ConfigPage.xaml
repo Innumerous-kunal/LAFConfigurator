@@ -61,8 +61,8 @@
         </Grid.RowDefinitions>
 
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="1000"/>
-            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="0.6*"/>
+            <ColumnDefinition Width="0.4*"/>
         </Grid.ColumnDefinitions>
 
         <Border Grid.Row="0" Grid.Column="0"
@@ -71,9 +71,10 @@
                 BorderThickness="1"
                 CornerRadius="8"
                 Padding="16"
-                Width="1000"
-                HorizontalAlignment="Left"
-                VerticalAlignment="Stretch">
+                Width="Auto"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Stretch"
+                Margin="5,0,0,0">
             <ScrollViewer VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled"
                           VerticalAlignment="Stretch"
@@ -332,9 +333,9 @@
                 BorderThickness="1"
                 CornerRadius="8"
                 Padding="16"
-                Margin="0,10,0,5"
-                Width="1000"
-                HorizontalAlignment="Left">
+                Margin="5,0,0,5"
+                Width="Auto"
+                HorizontalAlignment="Stretch">
             <Grid>
 
                 <Grid.Resources>

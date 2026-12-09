@@ -98,7 +98,7 @@ namespace LAFConfigurator.Services
         /// Whether to load the SOLIDWORKS PDM add-in into the automation session. Only the
         /// real-PDM path needs it (so SaveAs into the vault is registered and check-in works).
         /// In the offline/No-PDM build it must stay FALSE: with the add-in loaded, any file
-        /// operation inside the vault view (the library and output folder live under C:\NKP...)
+        /// operation inside the vault view (the library and output folder live under C:\INN...)
         /// raises the add-in's OWN modal dialogs ("not checked out", "Failed to add to the
         /// vault") - which SOLIDWORKS batch mode does NOT suppress - blocking the hidden process.
         /// Default true preserves the historical behaviour; GenerationService sets it from UsePdm.
@@ -4028,7 +4028,7 @@ namespace LAFConfigurator.Services
 
         /// <summary>
         /// The engine of the vault-repoint pass on the ACTIVE assembly. A reference is "in vault"
-        /// when its path is under <paramref name="vaultRoot"/> (the vault view root, e.g. C:\NKP -
+        /// when its path is under <paramref name="vaultRoot"/> (the vault view root, e.g. C:\INN -
         /// this includes BOTH the library AND the output folder). An out-of-vault reference (e.g. a
         /// D: library) is replaced with the same-named file found under <paramref name="libraryRoot"/>
         /// (the vault LIBRARY - never the output folder). A part with no in-vault twin is logged and

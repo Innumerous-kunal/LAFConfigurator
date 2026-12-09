@@ -14,16 +14,17 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition/>
+            <ColumnDefinition Width="41*"/>
+            <ColumnDefinition Width="159*"/>
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
             <RowDefinition Height="30"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Background="{StaticResource BrandBlue}" BorderBrush="{StaticResource BrandBlueDark}" BorderThickness="0,0,0,1">
+        <Border Grid.Row="0" Background="{StaticResource BrandBlue}" BorderBrush="{StaticResource BrandBlueDark}" BorderThickness="0,0,0,1" Grid.ColumnSpan="2">
             <StackPanel Orientation="Horizontal">
-               
+
                 <Menu Background="Transparent" VerticalAlignment="Center">
                     <MenuItem Header="File">
                         <MenuItem Header="New Configuration"
@@ -45,7 +46,7 @@
             </StackPanel>
         </Border>
 
-        <Grid Grid.Row="1">
+        <Grid Grid.Row="1" Grid.ColumnSpan="2">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="250"/>
                 <ColumnDefinition Width="*"/>
@@ -82,7 +83,7 @@
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="50"/>
                                     <ColumnDefinition Width="*"/>
-                                    
+
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="0" Text="Date"/>
                                 <TextBox Grid.Column="1" Style="{StaticResource RoundedTextBox}" TextAlignment="Center" Text="{Binding CurrentDate}" IsReadOnly="True" Background="#F0F2F5"/>
@@ -170,7 +171,7 @@
                                                     BorderBrush="{StaticResource BorderBrushSoft}"
                                                     BorderThickness="1,1,1,0"
                                                     Background="{StaticResource BrandBlueTint}"
-                                                    Margin="0,4,4,0"
+                                                    Margin="5,4,4,0"
                                                     SnapsToDevicePixels="True">
                                                 <ContentPresenter ContentSource="Header"
                                                                   HorizontalAlignment="Center"
@@ -199,12 +200,12 @@
                         </TabControl.Resources>
 
                         <TabItem Header="Specification" />
-                        
+
                     </TabControl>
 
                     <!-- Back belongs to the Change Part Selection page only, so it appears with
                          that tab and is hidden on Specification. -->
-                            <Button x:Name="BtnTopReset"
+                    <Button x:Name="BtnTopReset"
                             Grid.Column="2"
                             Style="{StaticResource DangerButton}"
                             Content="⟳ Reset"

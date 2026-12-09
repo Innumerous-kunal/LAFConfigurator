@@ -32,8 +32,10 @@
   "WorkOrderDatabaseExcel": "D:\\Copy of Variant data from NKP-15-04-2026\\Work Order Database.xlsx",
   "//BomSkeletonExcel": "The BOM SKELETON database. Read only - never written to. Every run copies its 'Skeleton' sheet plus one sheet per selected option into a NEW '<WO> - BOM.xlsx' in the run's output folder. Per model/direction, so MachineVariants can override it.",
   "BomSkeletonExcel": "D:\\Variant data from NKP-15-04-2026\\BOM SKELETON-NKRVW 250 LR.xlsx",
+  
   "//ShowSolidWorks": "false (default) = run SOLIDWORKS hidden during generation (no window); true = show it to watch/debug.",
-  "ShowSolidWorks": false,
+  "ShowSolidWorks": true,
+
   "//PartNumbering": "How every GENERATED file's PDM number is built: CustomCategory + ItemGroup + ModelSubGroup + PDM serial. e.g. 2 + 01 + 019 + 100002974 = 201019100002974 for a custom 250H part. Generated files are all custom variants (category 2); standard library parts keep their own numbers. Assemblies (.SLDASM) use AssemblySerialScheme, parts (.SLDPRT) use PartSerialScheme - if a scheme name is wrong the run logs 'Available PDM serial schemes'. Edit ModelSubGroup when a machine/model changes.",
   "PartNumbering": {
     "CustomCategory": "2",
