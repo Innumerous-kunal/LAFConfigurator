@@ -16,7 +16,8 @@ namespace LAFConfigurator.Services.Configurator
     {
         // Bottom block column layout (1-based), consistent across all sheets:
         // A Sr | B Subassembly | C PartCode | D BOM | E Coord | F Folder |
-        // G Sr | H Subassembly | I PartCode | J BOM | K Coord | L Folder
+        // G Sr | H Subassembly | I PartCode | J BOM | K Coord | L Folder |
+        // M SelectorM | N SelectorN | O AppliesWhen
         private const int ParentSr = 1;
         private const int ParentSub = 2;
         private const int ParentCode = 3;
