@@ -29,6 +29,7 @@ namespace LAFConfigurator.Views
             DataContext = _vm;
 
             Loaded += ConfigPage_Loaded;
+            Loaded += (sender, args) => RefreshEngineering();
             _vm.Configuration.PropertyChanged += EngineeringInput_Changed;
 
         }
@@ -123,6 +124,7 @@ namespace LAFConfigurator.Views
             try
             {
                 _vm.RefreshAllBindings();
+                RefreshEngineering();
             }
             finally
             {
@@ -186,6 +188,14 @@ namespace LAFConfigurator.Views
                     EngineeringStatus.Text = "Filter area: " + available.ToString("0.00") + " / " +
                         required.ToString("0.00") + " ft² (available / required)" +
                         (available < required ? " — Increase width or depth" : " — Sufficient");
+                    if (available < required && w / 304.8 > 2.0 / 12.0)
+                    {
+                        double minimumDepthIn = (w / 25.4) * (h / 25.4) /
+                            (0.9 * (w / 25.4 - 2)) + 2;
+                        EngineeringStatus.Text += ". Recommended minimum depth: " +
+                            System.Math.Ceiling(minimumDepthIn) + " in" +
+                            (minimumDepthIn > 60 ? " (exceeds allowed depth)" : "");
+                    }
                     workbook.Save();
                 }
             }
@@ -215,11 +225,8 @@ namespace LAFConfigurator.Views
             string converted;
             if (combo.Tag as string == "AirflowVolume")
             {
-                if (!ConfigurationValidator.TryAirflowCfm(value, oldUnit, out normalized)) return;
-                double factor = newUnit == "L/s" ? 0.4719474432 :
-                    newUnit == "m3/h" ? 1.69901079552 :
-                    newUnit == "m3/min" ? 0.028316846592 : 1;
-                converted = (normalized * factor).ToString("0.######", System.Globalization.CultureInfo.InvariantCulture);
+                RefreshEngineering();
+                return;
             }
             else
             {
