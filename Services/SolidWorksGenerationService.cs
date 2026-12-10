@@ -2174,6 +2174,58 @@ namespace LAFConfigurator.Services
         /// </summary>
         // Inspect the dependency graph before permitting equation edits. Do not
         // break in-context references between documents inside the copied skeleton.
+        public void ApplyLafPrimaryEquations(IDictionary<string, double> variables)
+        {
+            var model = ActiveModel;
+            if (model == null || model.IsOpenedReadOnly())
+                throw new IOException("Copied assembly is unavailable or read-only.");
+            var eq = model.GetEquationMgr();
+            if (eq == null || eq.LinkToFile)
+                throw new IOException("Assembly equations unavailable or externally linked.");
+            var indices = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < eq.GetCount(); i++)
+            {
+                string name = ExtractQuotedName(eq.get_Equation(i));
+                if (name == null || !variables.ContainsKey(name)) continue;
+                if (indices.ContainsKey(name)) throw new IOException("Duplicate primary equation: " + name);
+                indices.Add(name,i);
+            }
+            foreach (var item in variables)
+            {
+                if (!indices.ContainsKey(item.Key)) throw new IOException("Missing primary equation: " + item.Key);
+                if (double.IsNaN(item.Value) || double.IsInfinity(item.Value) || item.Value <= 0)
+                    throw new IOException("Invalid primary value: " + item.Key);
+            }
+            foreach (var item in variables)
+            {
+                int i = indices[item.Key];
+                string old = eq.get_Equation(i);
+                int comment = old.IndexOf('\'');
+                string suffix = comment < 0 ? "" : " " + old.Substring(comment);
+                string unit = item.Key.StartsWith("working", StringComparison.OrdinalIgnoreCase) ? "mm" : "";
+                string expression = "\"" + item.Key + "\" = " + item.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + unit + suffix;
+                eq.set_Equation(i, expression);
+                if (!string.Equals(eq.get_Equation(i).Replace(" ", ""), expression.Replace(" ", ""), StringComparison.OrdinalIgnoreCase))
+                    eq.SetEquationAndConfigurationOption(i, expression, (int)swInConfigurationOpts_e.swAllConfiguration, null);
+                LoggerService.Log("SolidWorksGenerationService", "Primary equation requested: " + expression);
+            }
+            eq.EvaluateAll();
+            if (!model.ForceRebuild3(false)) throw new IOException("Primary equation rebuild failed.");
+            foreach (var item in variables)
+            {
+                string actual = eq.get_Equation(indices[item.Key]);
+                int equals = actual.IndexOf('=');
+                if (equals < 0) throw new IOException("Invalid equation after rebuild: " + item.Key);
+                string rhs = actual.Substring(equals + 1).Split('\'')[0].Trim();
+                if (rhs.EndsWith("mm", StringComparison.OrdinalIgnoreCase)) rhs = rhs.Substring(0,rhs.Length-2).Trim();
+                double parsed;
+                if (!double.TryParse(rhs,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out parsed) ||
+                    double.IsNaN(parsed) || Math.Abs(parsed-item.Value)>0.0001)
+                    throw new IOException("Primary equation did not persist in memory: " + actual);
+                LoggerService.Log("SolidWorksGenerationService", "Primary equation verified: " + actual);
+            }
+        }
+
         public void AuditLafDependencies(string path, string folder)
         {
             string root = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
