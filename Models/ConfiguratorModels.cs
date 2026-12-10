@@ -335,6 +335,11 @@ namespace LAFConfigurator.Models
     {
         public string Field { get; set; }           // "InfeedMechanism", "TankCount", "CeilingHeight" ...
 
+        public List<ModuleRule> AllOf { get; set; }
+        public List<ModuleRule> AnyOf { get; set; }
+        public string IsNot { get; set; }
+        public double? AtMost { get; set; }
+
         public string Is { get; set; }              // string match (case-insensitive)
         public double? LessThan { get; set; }       // numeric: field < value
         public double? AtLeast { get; set; }        // numeric: field >= value
