@@ -18,6 +18,8 @@ namespace LAFConfigurator.Models
         public string ConfiguratorExcelRHtoLH { get; set; }
 
         public string OutputFolder { get; set; }
+        public string NumberingRegisterExcel { get; set; }
+        public string EngineeringExcel { get; set; }
 
         // The central Work Order Database workbook. Every run appends one row per vial to its
         // "Database" sheet. This path is FIXED - the run never changes it, unlike OutputFolder.
