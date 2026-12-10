@@ -2941,7 +2941,7 @@ namespace LAFConfigurator.Services
                 var engineering = LafEngineeringService.Calculate(cfg);
                 if (engineering.AirflowCfm < 200 || engineering.AirflowCfm > 2000)
                     throw new InvalidOperationException("Calculated airflow must be 200–2000 CFM.");
-                LoggerService.Warning("GenerationService", "SKELETON DEMO ONLY: original dimensions and materials; selected options are not applied.");
+                LoggerService.Warning("GenerationService", "PRIMARY EQUATION DEMO: dimensions applied in memory only; material and component options are not applied.");
                 GenerationCancellation.ThrowIfCancelled("before number reservation");
                 GenerateAssemblyNumber(context);
                 string folder = Path.Combine(settings.OutputFolder, wo, context.AssemblyNumber);
@@ -2961,12 +2961,28 @@ namespace LAFConfigurator.Services
                 ProgressService.Report(65, "Skeleton copied");
                 GenerationCancellation.ThrowIfCancelled("after Pack and Go");
                 _solidWorksService.VerifyAndRebuildLafCopy(top,cad);
+                _solidWorksService.AuditLafDependencies(top,cad);
+                GenerationCancellation.ThrowIfCancelled("before primary equations");
+                string iso = cfg.AirCleanlinessClass.Split(' ')[1];
+                var primary = new Dictionary<string,double>(StringComparer.OrdinalIgnoreCase)
+                {
+                    {"workingwidth",engineering.WidthMm},
+                    {"workingdepth",engineering.DepthMm},
+                    {"workingheight",engineering.HeightMm},
+                    {"workingsurfaceheight",engineering.SurfaceHeightMm},
+                    {"aircleanlinessclass",double.Parse(iso,System.Globalization.CultureInfo.InvariantCulture)},
+                    {"airflowvelocity",engineering.VelocityFpm},
+                    {"airflowvolume",engineering.AirflowCfm}
+                };
+                ProgressService.Report(80,"Applying primary equations");
+                _solidWorksService.ApplyLafPrimaryEquations(primary);
+                _solidWorksService.AuditLafDependencies(top,cad);
                 GenerationCancellation.ThrowIfCancelled("after rebuild");
-                new ConfigurationExporter().Export(cfg,reports,"SkeletonDemo_UnappliedInputs",context.AssemblyNumber,System.Environment.UserName);
+                new ConfigurationExporter().Export(cfg,reports,"PrimaryEquationDemo_InMemory_OptionsUnapplied",context.AssemblyNumber,System.Environment.UserName);
                 LoggerService.Log("GenerationService","Skeleton copied and rebuilt in memory: " + top);
                 ProgressService.Report(100,"Skeleton copy verified; review SolidWorks before saving");
                 context.Result.Success = true;
-                context.Result.Message = "Skeleton demo copied and rebuilt in memory. Dimensions and options NOT applied. SolidWorks left open for inspection: " + top;
+                context.Result.Message = "Primary equations applied and rebuilt in memory. Material and component options NOT applied; CAD changes not saved. SolidWorks left open for inspection: " + top;
                 return context.Result;
             }
             catch (OperationCanceledException)
