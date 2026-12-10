@@ -314,6 +314,8 @@ namespace LAFConfigurator.Models
 
     public class ConfiguratorConfig
     {
+        public string CommonRoot { get; set; }
+        public string GeneratedRoot { get; set; }
         public string StandardRoot { get; set; }             // contains "LH to RH" / "RH to LH"
         public string StandardPartsSegment { get; set; }     // "Standard parts"
         public string LHtoRHFolder { get; set; }             // "LH to RH"
