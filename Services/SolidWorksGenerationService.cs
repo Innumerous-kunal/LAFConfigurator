@@ -2174,6 +2174,36 @@ namespace LAFConfigurator.Services
         /// </summary>
         // Inspect the dependency graph before permitting equation edits. Do not
         // break in-context references between documents inside the copied skeleton.
+        public Dictionary<string,string> ReadLafManufacturedParts()
+        {
+            var result = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (object item in (object[])ActiveAssembly.GetComponents(false))
+            {
+                var component = (Component2)item;
+                string path = component.GetPathName();
+                if (!string.Equals(Path.GetExtension(path), ".sldprt", StringComparison.OrdinalIgnoreCase) || !seen.Add(path)) continue;
+                var doc = component.GetModelDoc2() as ModelDoc2;
+                if (doc == null) throw new IOException("Cannot inspect part number: " + path);
+                var cpm = doc.Extension.get_CustomPropertyManager(string.Empty);
+                string stored, resolved;
+                bool wasResolved;
+                cpm.Get5("PART NUMBER", false, out stored, out resolved, out wasResolved);
+                string number = (string.IsNullOrWhiteSpace(resolved) ? stored : resolved) ?? "";
+                number = number.Trim();
+                LoggerService.Log("SolidWorksGenerationService", "PART NUMBER mapping: " + path + " -> " + number);
+                if (number.Length == 0)
+                    LoggerService.Warning("SolidWorksGenerationService", "Missing PART NUMBER: " + path);
+                if (!number.StartsWith("101", StringComparison.Ordinal)) continue;
+                int serial;
+                if (number.Length != 8 || !int.TryParse(number.Substring(3), out serial))
+                    throw new IOException("Malformed manufactured part number: " + number);
+                result.Add(path, number);
+            }
+            if (result.Count == 0) throw new IOException("No manufactured parts identified.");
+            return result;
+        }
+
         public void ApplyLafPrimaryEquations(IDictionary<string, double> variables)
         {
             var model = ActiveModel;
