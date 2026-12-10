@@ -2176,7 +2176,7 @@ namespace LAFConfigurator.Services
             string sourcePath,
             string targetFolder,
             out string newTopPath,
-            out string newDrawingPath)
+            out string newDrawingPath, string topNewBaseName = null)
         {
             newTopPath = null;
             newDrawingPath = null;
@@ -2251,7 +2251,13 @@ namespace LAFConfigurator.Services
                 {
                     string src = names[i];
                     string keepName = Path.GetFileName(src);   // original name + extension, unchanged
+                    if (!string.IsNullOrWhiteSpace(topNewBaseName) &&
+                        string.Equals(Path.GetFileNameWithoutExtension(src), topBase, StringComparison.OrdinalIgnoreCase))
+                        keepName = topNewBaseName + Path.GetExtension(src);
                     string dest = Path.Combine(targetFolder, keepName);
+                    if (topNewBaseName != null && (File.Exists(dest) ||
+                        saveTo.Take(i).Any(p => string.Equals(p, dest, StringComparison.OrdinalIgnoreCase))))
+                        throw new IOException("Pack and Go destination collision: " + dest);
                     saveTo[i] = dest;
 
                     string extn = (Path.GetExtension(src) ?? string.Empty).ToLowerInvariant();
@@ -2267,11 +2273,14 @@ namespace LAFConfigurator.Services
 
                 if (!pg.SetDocumentSaveToNames(saveTo))
                 {
+                    if (topNewBaseName != null) throw new IOException("Pack and Go destination mapping failed.");
                     LoggerService.Warning("SolidWorksGenerationService",
                         "Pack and Go (keep names): SetDocumentSaveToNames returned false for " + sourcePath + ".");
                 }
 
                 ext.SavePackAndGo(pg);
+                if (topNewBaseName != null && saveTo.Any(p => !File.Exists(p)))
+                    throw new IOException("Pack and Go did not produce every requested file.");
 
                 int cleared = 0;
                 foreach (string produced in saveTo)
