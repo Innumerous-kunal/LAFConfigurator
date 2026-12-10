@@ -155,6 +155,10 @@
                         <TextBlock Text="(W, D, H) =" Margin="0,0,10,0"/>
                         <TextBox Width="65"
                                  ToolTip="WorkingWidth"
+                                 PreviewTextInput="Dimension_PreviewTextInput"
+                                 DataObject.Pasting="Dimension_Pasting"
+                                 AllowDrop="False"
+                                 InputMethod.IsInputMethodEnabled="False"
                                  Text="{Binding Configuration.WorkingWidth, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  Margin="0,0,8,0"
                                  Tag="Enter W value"
@@ -168,6 +172,10 @@
                         </ComboBox>
                         <TextBox Width="65"
                                  ToolTip="WorkingDepth"
+                                 PreviewTextInput="Dimension_PreviewTextInput"
+                                 DataObject.Pasting="Dimension_Pasting"
+                                 AllowDrop="False"
+                                 InputMethod.IsInputMethodEnabled="False"
                                  Text="{Binding Configuration.WorkingDepth, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  Margin="0,0,8,0"
                                  Tag="Enter D value"
@@ -181,6 +189,10 @@
                         </ComboBox>
                         <TextBox Width="65"
                                  ToolTip="WorkingHeight"
+                                 PreviewTextInput="Dimension_PreviewTextInput"
+                                 DataObject.Pasting="Dimension_Pasting"
+                                 AllowDrop="False"
+                                 InputMethod.IsInputMethodEnabled="False"
                                  Text="{Binding Configuration.WorkingHeight, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  Margin="0,0,8,0"
                                  Tag="Enter H value"
@@ -202,6 +214,10 @@
                     <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
                         <TextBox Width="115"
                                  ToolTip="WorkingSurfaceHeight"
+                                 PreviewTextInput="Dimension_PreviewTextInput"
+                                 DataObject.Pasting="Dimension_Pasting"
+                                 AllowDrop="False"
+                                 InputMethod.IsInputMethodEnabled="False"
                                  Text="{Binding Configuration.WorkingSurfaceHeight, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  Margin="0,0,8,0"
                                  Tag="Enter WH value"
