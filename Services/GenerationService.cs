@@ -2975,6 +2975,19 @@ namespace LAFConfigurator.Services
                     {"airflowvolume",engineering.AirflowCfm}
                 };
                 ProgressService.Report(80,"Applying primary equations");
+                // Each run starts from the original skeleton, retaining its original
+                // count formulas for dimensions above the small-size threshold.
+                bool smallWidth = engineering.WidthMm <= 609.6;
+                bool smallDepth = engineering.DepthMm <= 609.6;
+                primary.Add("fmhxspacing", smallWidth ? 50 : 150);
+                primary.Add("fmhyspacing", smallDepth ? 50 : 110);
+                if (smallWidth)
+                {
+                    primary.Add("mtholexcount", 2);
+                    primary.Add("mtholebackxcount", 2);
+                }
+                if (smallDepth) primary.Add("mtholeycount", 2);
+                LoggerService.Log("GenerationService", "Conditional hole rules: small width=" + smallWidth + ", small depth=" + smallDepth);
                 _solidWorksService.ApplyLafPrimaryEquations(primary);
                 _solidWorksService.AuditLafDependencies(top,cad);
                 GenerationCancellation.ThrowIfCancelled("after rebuild");
