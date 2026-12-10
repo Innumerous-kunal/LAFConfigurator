@@ -2941,13 +2941,14 @@ namespace LAFConfigurator.Services
                 var engineering = LafEngineeringService.Calculate(cfg);
                 if (engineering.AirflowCfm < 200 || engineering.AirflowCfm > 2000)
                     throw new InvalidOperationException("Calculated airflow must be 200–2000 CFM.");
-                LoggerService.Warning("GenerationService", "PRIMARY EQUATION DEMO: dimensions applied in memory only; material and component options are not applied.");
+                LoggerService.Warning("GenerationService", "NUMBERED CAD DEMO: material and component options are not applied.");
                 GenerationCancellation.ThrowIfCancelled("before number reservation");
                 GenerateAssemblyNumber(context);
                 string folder = Path.Combine(settings.OutputFolder, wo, context.AssemblyNumber);
                 if (Directory.Exists(folder) || File.Exists(folder))
                     throw new IOException("Output already exists: " + folder);
-                string cad = Path.Combine(folder, "Assemblies");
+                string finalCad = Path.Combine(folder, "Assemblies");
+                string cad = Path.Combine(folder, "_Working");
                 foreach (string name in new[] {"Assemblies","Parts","Drawings","PDF","STEP","DXF","Reports"})
                     Directory.CreateDirectory(Path.Combine(folder,name));
                 reports = Path.Combine(folder,"Reports");
@@ -2991,11 +2992,45 @@ namespace LAFConfigurator.Services
                 _solidWorksService.ApplyLafPrimaryEquations(primary);
                 _solidWorksService.AuditLafDependencies(top,cad);
                 GenerationCancellation.ThrowIfCancelled("after rebuild");
-                new ConfigurationExporter().Export(cfg,reports,"PrimaryEquationDemo_InMemory_OptionsUnapplied",context.AssemblyNumber,System.Environment.UserName);
-                LoggerService.Log("GenerationService","Skeleton copied and rebuilt in memory: " + top);
-                ProgressService.Report(100,"Skeleton copy verified; review SolidWorks before saving");
+                var manufactured = _solidWorksService.ReadLafManufacturedParts();
+                var register = new LafNumberRegister(settings.NumberingRegisterExcel);
+                int floor = 113; // Existing VLAF master BOM occupies 10104101–10104113.
+                foreach (var number in manufactured.Values)
+                    if (number.StartsWith("10104", StringComparison.Ordinal))
+                        floor = Math.Max(floor, int.Parse(number.Substring(5), System.Globalization.CultureInfo.InvariantCulture));
+                var rename = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+                var finalNumbers = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var part in manufactured.OrderBy(p => p.Value).ThenBy(p => p.Key))
+                {
+                    GenerationCancellation.ThrowIfCancelled("reserving part numbers");
+                    // Master HEPA has a manufactured number, but is a custom bought-out filter.
+                    bool filter = part.Value == "10104113";
+                    string number = register.Reserve(false, filter ? 12 : 1, 4, wo, filter ? 99 : floor);
+                    rename.Add(part.Key, number);
+                    finalNumbers.Add(Path.Combine(finalCad, number + Path.GetExtension(part.Key)), number);
+                    LoggerService.Log("GenerationService", "Renumber: " + part.Key + " -> " + number);
+                }
+                _solidWorksService.SaveLafDocuments(top,cad);
+                _solidWorksService.CloseLafWorkingDocuments();
+                GenerationCancellation.ThrowIfCancelled("before final Pack and Go");
+                ProgressService.Report(90,"Packing numbered CAD");
+                string finalTop, finalDrawing;
+                if (!_solidWorksService.RunPackAndGoKeepNames(top,finalCad,out finalTop,out finalDrawing,context.AssemblyNumber,rename))
+                    throw new IOException("Final numbered Pack and Go failed.");
+                _solidWorksService.VerifyAndRebuildLafCopy(finalTop,finalCad);
+                foreach (var part in rename)
+                    if (File.Exists(Path.Combine(finalCad,Path.GetFileName(part.Key))))
+                        throw new IOException("Original manufactured filename remains in final pack: " + part.Key);
+                finalNumbers.Add(finalTop,context.AssemblyNumber);
+                GenerationCancellation.ThrowIfCancelled("before final CAD save");
+                _solidWorksService.SaveLafDocuments(finalTop,finalCad,finalNumbers);
+                _solidWorksService.AuditLafDependencies(finalTop,finalCad);
+                top = finalTop;
+                new ConfigurationExporter().Export(cfg,reports,"NumberedCadDemo_OptionsUnapplied",context.AssemblyNumber,System.Environment.UserName);
+                LoggerService.Log("GenerationService","Numbered CAD saved: " + top);
+                ProgressService.Report(100,"Numbered CAD saved; review SolidWorks");
                 context.Result.Success = true;
-                context.Result.Message = "Primary equations applied and rebuilt in memory. Material and component options NOT applied; CAD changes not saved. SolidWorks left open for inspection: " + top;
+                context.Result.Message = "Equations applied, manufactured parts renumbered and CAD saved. Material and component options NOT applied. SolidWorks left open for inspection: " + top;
                 return context.Result;
             }
             catch (OperationCanceledException)
