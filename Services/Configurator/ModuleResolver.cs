@@ -249,6 +249,27 @@ namespace LAFConfigurator.Services.Configurator
                 { "PreFilter",           cfg.ExhaustBlowerFilter == true ? "Yes" : "No" },
             };
 
+            // LAF rules use the existing resolver and planner, with normalized engineering inputs.
+            map["Machine"] = cfg.Machine;
+            map["PreFilterSize"] = cfg.PreFilterSize;
+            map["MainFilter"] = cfg.MainFilter;
+            map["AirCleanlinessClass"] = cfg.AirCleanlinessClass;
+            map["AirflowVelocity"] = cfg.AirflowVelocity;
+            map["MainBodyMaterial"] = cfg.MainBodyMaterial;
+            map["WorktableMaterial"] = cfg.WorktableMaterial;
+            map["SideWallMaterial"] = cfg.SideWallMaterial;
+            double normalized;
+            if (ConfigurationValidator.TryDimensionMm(cfg.WorkingWidth, cfg.WorkingWidthUnit, out normalized))
+                map["WorkingWidthMm"] = normalized.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (ConfigurationValidator.TryDimensionMm(cfg.WorkingDepth, cfg.WorkingDepthUnit, out normalized))
+                map["WorkingDepthMm"] = normalized.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (ConfigurationValidator.TryDimensionMm(cfg.WorkingHeight, cfg.WorkingHeightUnit, out normalized))
+                map["WorkingHeightMm"] = normalized.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (ConfigurationValidator.TryDimensionMm(cfg.WorkingSurfaceHeight, cfg.WorkingSurfaceHeightUnit, out normalized))
+                map["WorkingSurfaceHeightMm"] = normalized.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (ConfigurationValidator.TryAirflowCfm(cfg.AirflowVolume, cfg.AirflowVolumeUnit, out normalized))
+                map["AirflowVolumeCfm"] = normalized.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
             AddVialFields(cfg, map);
 
             return map;
