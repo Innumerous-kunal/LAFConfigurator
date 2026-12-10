@@ -25,7 +25,9 @@ namespace LAFConfigurator.Services
                 !double.TryParse(c.AirflowVelocity, NumberStyles.None, CultureInfo.InvariantCulture,out r.VelocityFpm) ||
                 r.VelocityFpm <= 0) throw new InvalidOperationException("Incomplete engineering inputs.");
             ConfigurationValidator.TryDimensionMm(c.WorkingSurfaceHeight,c.WorkingSurfaceHeightUnit,out r.SurfaceHeightMm);
-            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Automation formulas.xlsx");
+            string configured = new SettingsService().Load().EngineeringExcel;
+            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                string.IsNullOrWhiteSpace(configured) ? "Automation formulas.xlsx" : configured);
             using (var workbook = new XLWorkbook(path))
             {
                 var sheet = workbook.Worksheet("Sheet2");
