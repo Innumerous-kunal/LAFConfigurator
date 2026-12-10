@@ -153,34 +153,46 @@
                                Margin="0,0,10,0" Height="21"/>
                     <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
                         <TextBlock Text="(W, D, H) =" Margin="0,0,10,0"/>
-                        <TextBox Width="90"
+                        <TextBox Width="65"
                                  ToolTip="WorkingWidth"
                                  Text="{Binding Configuration.WorkingWidth, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  Margin="0,0,8,0"
                                  Tag="Enter W value"
                                  HorizontalContentAlignment="Center"
-                                 PreviewTextInput="Numeric_PreviewTextInput"
-                                 DataObject.Pasting="Numeric_Pasting"    
+                                     
                                  />
-                        <TextBox Width="90"
+                        <ComboBox Width="65" Margin="0,0,8,0" SelectedValuePath="Content" SelectedValue="{Binding Configuration.WorkingWidthUnit, Mode=TwoWay}">
+                            <ComboBoxItem Content="in"/>
+                            <ComboBoxItem Content="mm"/>
+                            <ComboBoxItem Content="ft+in"/>
+                        </ComboBox>
+                        <TextBox Width="65"
                                  ToolTip="WorkingDepth"
                                  Text="{Binding Configuration.WorkingDepth, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  Margin="0,0,8,0"
                                  Tag="Enter D value"
                                  HorizontalContentAlignment="Center"
-                                 PreviewTextInput="Numeric_PreviewTextInput"
-                                 DataObject.Pasting="Numeric_Pasting" 
+                                  
                                  />
-                        <TextBox Width="90"
+                        <ComboBox Width="65" Margin="0,0,8,0" SelectedValuePath="Content" SelectedValue="{Binding Configuration.WorkingDepthUnit, Mode=TwoWay}">
+                            <ComboBoxItem Content="in"/>
+                            <ComboBoxItem Content="mm"/>
+                            <ComboBoxItem Content="ft+in"/>
+                        </ComboBox>
+                        <TextBox Width="65"
                                  ToolTip="WorkingHeight"
                                  Text="{Binding Configuration.WorkingHeight, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  Margin="0,0,8,0"
                                  Tag="Enter H value"
                                  HorizontalContentAlignment="Center"
-                                 PreviewTextInput="Numeric_PreviewTextInput"
-                                 DataObject.Pasting="Numeric_Pasting"    
+                                     
                                  />
-                        <TextBlock Text="inch"/>
+                        <ComboBox Width="65" Margin="0,0,8,0" SelectedValuePath="Content" SelectedValue="{Binding Configuration.WorkingHeightUnit, Mode=TwoWay}">
+                            <ComboBoxItem Content="in"/>
+                            <ComboBoxItem Content="mm"/>
+                            <ComboBoxItem Content="ft+in"/>
+                        </ComboBox>
+                        
                     </StackPanel>
                     <TextBlock Grid.Row="4"
                                Text="Working surface height"
@@ -193,10 +205,14 @@
                                  Text="{Binding Configuration.WorkingSurfaceHeight, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  Margin="0,0,8,0"
                                  Tag="Enter WH value"
-                                 PreviewTextInput="Numeric_PreviewTextInput"
-                                 DataObject.Pasting="Numeric_Pasting"
+                                 
                                  />
-                        <TextBlock Text="inch"/>
+                        <ComboBox Width="65" Margin="0,0,8,0" SelectedValuePath="Content" SelectedValue="{Binding Configuration.WorkingSurfaceHeightUnit, Mode=TwoWay}">
+                            <ComboBoxItem Content="in"/>
+                            <ComboBoxItem Content="mm"/>
+                            <ComboBoxItem Content="ft+in"/>
+                        </ComboBox>
+                        
                     </StackPanel>
                     <TextBlock Grid.Row="5"
                                Text="Pre-filter size"
@@ -270,10 +286,15 @@
                                  Text="{Binding Configuration.AirflowVolume, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  Margin="0,0,8,0"
                                  Tag="Enter CFM value"
-                                 PreviewTextInput="Numeric_PreviewTextInput"
-                                 DataObject.Pasting="Numeric_Pasting"
+                                 
                                  />
-                        <TextBlock Text="cfm"/>
+                        <ComboBox Width="65" Margin="0,0,8,0" SelectedValuePath="Content" SelectedValue="{Binding Configuration.AirflowVolumeUnit, Mode=TwoWay}">
+                            <ComboBoxItem Content="CFM"/>
+                            <ComboBoxItem Content="L/s"/>
+                            <ComboBoxItem Content="m3/h"/>
+                            <ComboBoxItem Content="m3/min"/>
+                        </ComboBox>
+                        
                     </StackPanel>
                     <TextBlock Grid.Row="10"
                                Text="MOC- Main body"
