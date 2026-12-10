@@ -434,7 +434,7 @@ namespace LAFConfigurator.Services.Configurator
             if (rule.LessThan.HasValue || rule.AtLeast.HasValue || rule.GreaterThan.HasValue || rule.AtMost.HasValue)
             {
                 double v;
-                if (!TryNumber(raw, out v)) return false;
+                if (!double.TryParse(raw, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) || double.IsNaN(v) || double.IsInfinity(v)) return false;
                 if (rule.LessThan.HasValue && v >= rule.LessThan.Value) return false;
                 if (rule.AtLeast.HasValue && v < rule.AtLeast.Value) return false;
                 if (rule.GreaterThan.HasValue && v <= rule.GreaterThan.Value) return false;
