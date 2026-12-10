@@ -2922,6 +2922,73 @@ namespace LAFConfigurator.Services
             LoggerService.Log("GenerationService", bar);
         }
 
+        private GenerationResult ExecuteLafSkeletonDemo(GenerationContext context)
+        {
+            string reports = null;
+            bool started = false;
+            using (SystemSleep.KeepAwake("VLAF skeleton demo"))
+            try
+            {
+                var settings = context.Settings;
+                var cfg = context.Configuration;
+                string wo = cfg.WorkOrderNumber;
+                if (string.IsNullOrWhiteSpace(wo) || wo != wo.Trim() ||
+                    wo.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || wo == "." || wo == ".." || wo.EndsWith("."))
+                    throw new IOException("Invalid work order folder name.");
+                if (string.IsNullOrWhiteSpace(settings.OutputFolder) || !File.Exists(settings.SourceAssemblyPath))
+                    throw new IOException("Check output folder and master skeleton path in Settings.json.");
+                if (PdmEnabled(context)) throw new InvalidOperationException("Disable PDM for the skeleton demo.");
+                var engineering = LafEngineeringService.Calculate(cfg);
+                if (engineering.AirflowCfm < 200 || engineering.AirflowCfm > 2000)
+                    throw new InvalidOperationException("Calculated airflow must be 200–2000 CFM.");
+                LoggerService.Warning("GenerationService", "SKELETON DEMO ONLY: original dimensions and materials; selected options are not applied.");
+                GenerationCancellation.ThrowIfCancelled("before number reservation");
+                GenerateAssemblyNumber(context);
+                string folder = Path.Combine(settings.OutputFolder, wo, context.AssemblyNumber);
+                if (Directory.Exists(folder) || File.Exists(folder))
+                    throw new IOException("Output already exists: " + folder);
+                string cad = Path.Combine(folder, "Assemblies");
+                foreach (string name in new[] {"Assemblies","Parts","Drawings","PDF","STEP","DXF","Reports"})
+                    Directory.CreateDirectory(Path.Combine(folder,name));
+                reports = Path.Combine(folder,"Reports");
+                ProgressService.Report(20, "Reserved assembly " + context.AssemblyNumber);
+                GenerationCancellation.ThrowIfCancelled("before SolidWorks");
+                StartSolidWorks(context);
+                started = true;
+                string top, drawing;
+                if (!_solidWorksService.RunPackAndGoKeepNames(settings.SourceAssemblyPath,cad,out top,out drawing,context.AssemblyNumber))
+                    throw new IOException("Skeleton Pack and Go failed; see run log.");
+                ProgressService.Report(65, "Skeleton copied");
+                GenerationCancellation.ThrowIfCancelled("after Pack and Go");
+                _solidWorksService.VerifyAndRebuildLafCopy(top,cad);
+                GenerationCancellation.ThrowIfCancelled("after rebuild");
+                new ConfigurationExporter().Export(cfg,reports,"SkeletonDemo_UnappliedInputs",context.AssemblyNumber,System.Environment.UserName);
+                LoggerService.Log("GenerationService","Skeleton copied and rebuilt in memory: " + top);
+                ProgressService.Report(100,"Skeleton copy verified; review SolidWorks before saving");
+                context.Result.Success = true;
+                context.Result.Message = "Skeleton demo copied and rebuilt in memory. Dimensions and options NOT applied. SolidWorks left open for inspection: " + top;
+                return context.Result;
+            }
+            catch (OperationCanceledException)
+            {
+                if (started) _solidWorksService.CloseSolidWorks();
+                return new GenerationResult { Success = false, Message = "Skeleton demo cancelled; reserved number retained." };
+            }
+            catch (Exception ex)
+            {
+                LoggerService.Error("GenerationService",ex);
+                return new GenerationResult { Success = false, Message = ex.Message, Exception = ex };
+            }
+            finally
+            {
+                if (reports != null)
+                {
+                    try { File.Copy(LoggerService.CurrentLogFile,Path.Combine(reports,"Generation.log"),false); }
+                    catch (Exception ex) { LoggerService.Warning("GenerationService","Could not copy run log: " + ex.Message); }
+                }
+            }
+        }
+
         public GenerationResult Execute(
     AppSettings settings,
     MachineConfiguration configuration,
@@ -2943,6 +3010,9 @@ namespace LAFConfigurator.Services
                 Vials = vials,
                 GenerationType = generationType
             };
+
+            if (string.Equals(configuration?.Model, "VLAF", StringComparison.OrdinalIgnoreCase))
+                return ExecuteLafSkeletonDemo(context);
 
             // Remember where THIS run starts in the shared daily log, so at the end we can copy
             // just this run's slice into the output folder as <name>.log (next to <name>.json).
