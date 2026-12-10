@@ -76,7 +76,7 @@ namespace LAFConfigurator.Services
 
             double airflow;
             if (TryAirflowCfm(config.AirflowVolume, config.AirflowVolumeUnit, out airflow)
-                && (airflow < 200 || airflow > 2000))
+                && (airflow < 200 - 0.0001 || airflow > 2000 + 0.0001))
                 errors.Add("Airflow volume must be between 200 and 2000 CFM.");
 
             // Material selection
@@ -157,7 +157,7 @@ namespace LAFConfigurator.Services
             double mm;
             if (!TryDimensionMm(value, unit, out mm))
                 errors.Add(label + " requires a positive whole number or feet+inches (e.g. 4+6).");
-            else if (mm < minIn * 25.4 - 0.000001 || mm > maxIn * 25.4 + 0.000001)
+            else if (mm < minIn * 25.4 - (unit == "mm" ? 0.5 : 0.000001) || mm > maxIn * 25.4 + (unit == "mm" ? 0.5 : 0.000001))
                 errors.Add(label + " must be between " + minIn + " and " + maxIn + " inches.");
         }
 
