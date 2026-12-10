@@ -421,57 +421,28 @@ namespace LAFConfigurator.Services.Configurator
 
         private static bool MatchesPrimary(ModuleRule rule, Dictionary<string, string> fields)
         {
-            // Grippers, spray nozzles and starwheel change parts are fitted to every
-            // machine. There is no Field=Value that turns them on; the choice of WHICH
-            // rows apply is made per-row from the vial table, not here.
-            if (rule.Always)
-                return true;
-
+            if (rule == null) return false;
+            if (rule.AllOf != null && (rule.AllOf.Count == 0 || !rule.AllOf.All(r => Matches(r, fields)))) return false;
+            if (rule.AnyOf != null && !rule.AnyOf.Any(r => Matches(r, fields))) return false;
+            if (string.IsNullOrWhiteSpace(rule.Field))
+                return rule.Always || rule.AllOf != null || rule.AnyOf != null;
             string raw;
-            if (!fields.TryGetValue(rule.Field, out raw))
-            {
-                LoggerService.Warning("ModuleResolver",
-                    $"Rule references unknown field '{rule.Field}'.");
+            if (!fields.TryGetValue(rule.Field, out raw) || string.IsNullOrWhiteSpace(raw))
                 return false;
-            }
-
-            if (rule.Is != null)
-                return string.Equals((raw ?? string.Empty).Trim(), rule.Is.Trim(),
-                    StringComparison.OrdinalIgnoreCase);
-
-            if (rule.LessThan.HasValue)
+            if (rule.Is != null && !string.Equals(raw.Trim(), rule.Is.Trim(), StringComparison.OrdinalIgnoreCase)) return false;
+            if (rule.IsNot != null && string.Equals(raw.Trim(), rule.IsNot.Trim(), StringComparison.OrdinalIgnoreCase)) return false;
+            if (rule.LessThan.HasValue || rule.AtLeast.HasValue || rule.GreaterThan.HasValue || rule.AtMost.HasValue)
             {
                 double v;
-                return TryNumber(raw, out v) && v < rule.LessThan.Value;
+                if (!TryNumber(raw, out v)) return false;
+                if (rule.LessThan.HasValue && v >= rule.LessThan.Value) return false;
+                if (rule.AtLeast.HasValue && v < rule.AtLeast.Value) return false;
+                if (rule.GreaterThan.HasValue && v <= rule.GreaterThan.Value) return false;
+                if (rule.AtMost.HasValue && v > rule.AtMost.Value) return false;
             }
-
-            if (rule.AtLeast.HasValue)
-            {
-                double v;
-                return TryNumber(raw, out v) && v >= rule.AtLeast.Value;
-            }
-
-            if (rule.GreaterThan.HasValue)
-            {
-                double v;
-
-                // A blank/non-numeric height means the operator left the field empty; the
-                // module must NOT be fitted on a guess. Say so once instead of failing quietly.
-                if (!TryNumber(raw, out v))
-                {
-                    LoggerService.Warning("ModuleResolver",
-                        $"Field '{rule.Field}' is '{raw}', which is not a number, so the " +
-                        $"'more than {rule.GreaterThan.Value}' rule (folder '{rule.Folder}') cannot be " +
-                        "evaluated; the module is NOT fitted.");
-                    return false;
-                }
-
-                return v > rule.GreaterThan.Value;
-            }
-
-            LoggerService.Warning("ModuleResolver",
-                $"Rule for field '{rule.Field}' has no condition (Is/LessThan/AtLeast/GreaterThan).");
-            return false;
+            return rule.Always || rule.Is != null || rule.IsNot != null || rule.AllOf != null ||
+                rule.AnyOf != null || rule.LessThan.HasValue || rule.AtLeast.HasValue ||
+                rule.GreaterThan.HasValue || rule.AtMost.HasValue;
         }
 
         /// <summary>Extracts the first number from text like "3000 mm" or "920".</summary>
@@ -483,7 +454,7 @@ namespace LAFConfigurator.Services.Configurator
                 return false;
 
             Match m = Regex.Match(text, @"-?\d+(\.\d+)?");
-            return m.Success && double.TryParse(m.Value, out value);
+            return m.Success && double.TryParse(m.Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out value);
         }
     }
 }
