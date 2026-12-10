@@ -29,6 +29,7 @@ namespace LAFConfigurator.Views
             DataContext = _vm;
 
             Loaded += ConfigPage_Loaded;
+            _vm.Configuration.PropertyChanged += EngineeringInput_Changed;
 
         }
 
@@ -130,6 +131,72 @@ namespace LAFConfigurator.Views
             }
         }
 
+        private bool _calculatingEngineering;
+        private void EngineeringInput_Changed(object sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (_calculatingEngineering || State.ApplicationState.IsLoadingConfiguration || !IsLoaded) return;
+            switch (e.PropertyName)
+            {
+                case "WorkingWidth": case "WorkingDepth": case "WorkingHeight":
+                case "WorkingWidthUnit": case "WorkingDepthUnit": case "WorkingHeightUnit":
+                case "AirflowVelocity": case "AirflowVolumeUnit":
+                    RefreshEngineering(); break;
+            }
+        }
+
+        private void RefreshEngineering()
+        {
+            if (_calculatingEngineering || _vm == null) return;
+            _calculatingEngineering = true;
+            try
+            {
+                var c = _vm.Configuration;
+                double w, d, h, velocity;
+                if (!ConfigurationValidator.TryDimensionMm(c.WorkingWidth, c.WorkingWidthUnit, out w) ||
+                    !ConfigurationValidator.TryDimensionMm(c.WorkingDepth, c.WorkingDepthUnit, out d) ||
+                    !ConfigurationValidator.TryDimensionMm(c.WorkingHeight, c.WorkingHeightUnit, out h) ||
+                    !double.TryParse(c.AirflowVelocity, out velocity) || velocity <= 0)
+                {
+                    c.AirflowVolume = "";
+                    EngineeringStatus.Text = "";
+                    return;
+                }
+                string path = System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory, "Automation formulas.xlsx");
+                if (!System.IO.File.Exists(path))
+                {
+                    c.AirflowVolume = "";
+                    EngineeringStatus.Text = "Engineering workbook missing: " + path;
+                    return;
+                }
+                using (var workbook = new ClosedXML.Excel.XLWorkbook(path))
+                {
+                    var sheet = workbook.Worksheet("Sheet2");
+                    sheet.Cell("L3").Value = w / 304.8;
+                    sheet.Cell("L4").Value = d / 304.8;
+                    sheet.Cell("L5").Value = h / 304.8;
+                    sheet.Cell("L7").Value = velocity;
+                    sheet.Cell("L17").FormulaA1 = "IF(L16<=L15,1,0)";
+                    double cfm = sheet.Cell("L9").GetDouble();
+                    double available = sheet.Cell("L15").GetDouble();
+                    double required = sheet.Cell("L16").GetDouble();
+                    double factor = c.AirflowVolumeUnit == "L/s" ? 0.4719474432 :
+                        c.AirflowVolumeUnit == "m3/h" ? 1.69901079552 :
+                        c.AirflowVolumeUnit == "m3/min" ? 0.028316846592 : 1;
+                    c.AirflowVolume = (cfm * factor).ToString("0.######", System.Globalization.CultureInfo.InvariantCulture);
+                    EngineeringStatus.Text = "Filter area: " + available.ToString("0.00") + " / " +
+                        required.ToString("0.00") + " ft² (available / required)" +
+                        (available < required ? " — Increase width or depth" : " — Sufficient");
+                    workbook.Save();
+                }
+            }
+            catch (System.Exception ex)
+            {
+                _vm.Configuration.AirflowVolume = "";
+                EngineeringStatus.Text = "Engineering calculation failed: " + ex.Message;
+            }
+            finally { _calculatingEngineering = false; }
+        }
+
         private void EngineeringUnit_Changed(object sender, SelectionChangedEventArgs e)
         {
             if (_vm == null || State.ApplicationState.IsLoadingConfiguration || !IsLoaded ||
@@ -163,6 +230,7 @@ namespace LAFConfigurator.Views
                     .ToString(System.Globalization.CultureInfo.InvariantCulture);
             }
             property.SetValue(_vm.Configuration, converted);
+            RefreshEngineering();
         }
 
         #region Numeric Validation
