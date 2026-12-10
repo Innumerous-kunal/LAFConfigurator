@@ -2174,6 +2174,55 @@ namespace LAFConfigurator.Services
         /// </summary>
         // Inspect the dependency graph before permitting equation edits. Do not
         // break in-context references between documents inside the copied skeleton.
+        public void SaveLafDocuments(string top, string folder, IDictionary<string,string> numbers = null)
+        {
+            AuditLafDependencies(top, folder);
+            var assembly = ActiveModel;
+            var docs = new Dictionary<string,ModelDoc2>(StringComparer.OrdinalIgnoreCase);
+            foreach (object item in (object[])ActiveAssembly.GetComponents(false))
+            {
+                var component = (Component2)item;
+                if (component.IsSuppressed()) continue;
+                var doc = component.GetModelDoc2() as ModelDoc2;
+                if (doc == null) throw new IOException("Unresolved component during save.");
+                docs[doc.GetPathName()] = doc;
+            }
+            docs[assembly.GetPathName()] = assembly;
+            if (numbers != null)
+            {
+                foreach (var entry in numbers)
+                {
+                    ModelDoc2 doc;
+                    if (!docs.TryGetValue(entry.Key, out doc))
+                        throw new IOException("Renamed document not referenced: " + entry.Key);
+                    var cpm = doc.Extension.get_CustomPropertyManager(string.Empty);
+                    cpm.Add3("PART NUMBER", (int)swCustomInfoType_e.swCustomInfoText, entry.Value,
+                        (int)swCustomPropertyAddOption_e.swCustomPropertyDeleteAndAdd);
+                    string stored, resolved;
+                    bool wasResolved;
+                    cpm.Get5("PART NUMBER", false, out stored, out resolved, out wasResolved);
+                    if (!string.Equals(stored, entry.Value, StringComparison.Ordinal) ||
+                        !string.Equals(resolved, entry.Value, StringComparison.Ordinal))
+                        throw new IOException("PART NUMBER write verification failed: " + entry.Key);
+                }
+            }
+            if (!assembly.ForceRebuild3(false)) throw new IOException("Rebuild failed before save.");
+            foreach (var doc in docs.Values.OrderBy(d => string.Equals(d.GetPathName(), top, StringComparison.OrdinalIgnoreCase) ? 2 :
+                string.Equals(Path.GetExtension(d.GetPathName()), ".sldasm", StringComparison.OrdinalIgnoreCase) ? 1 : 0))
+            {
+                if (doc.IsOpenedReadOnly()) throw new IOException("Read-only copied document: " + doc.GetPathName());
+                int errors = 0, warnings = 0;
+                if (!doc.Save3((int)swSaveAsOptions_e.swSaveAsOptions_Silent, ref errors, ref warnings) || errors != 0)
+                    throw new IOException("CAD save failed: " + doc.GetPathName() + " errors=" + errors);
+                if (warnings != 0) LoggerService.Warning("SolidWorksGenerationService", "CAD save warnings: " + doc.GetPathName() + " code=" + warnings);
+            }
+        }
+
+        public void CloseLafWorkingDocuments()
+        {
+            _swApp.CloseAllDocuments(true);
+        }
+
         public Dictionary<string,string> ReadLafManufacturedParts()
         {
             var result = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
@@ -2317,7 +2366,7 @@ namespace LAFConfigurator.Services
             string sourcePath,
             string targetFolder,
             out string newTopPath,
-            out string newDrawingPath, string topNewBaseName = null)
+            out string newDrawingPath, string topNewBaseName = null, IDictionary<string,string> renameByPath = null)
         {
             newTopPath = null;
             newDrawingPath = null;
@@ -2395,6 +2444,15 @@ namespace LAFConfigurator.Services
                     if (!string.IsNullOrWhiteSpace(topNewBaseName) &&
                         string.Equals(Path.GetFileNameWithoutExtension(src), topBase, StringComparison.OrdinalIgnoreCase))
                         keepName = topNewBaseName + Path.GetExtension(src);
+                    if (renameByPath != null)
+                    {
+                        string mapped;
+                        if (renameByPath.TryGetValue(src, out mapped))
+                            keepName = mapped + Path.GetExtension(src);
+                        else if (string.Equals(Path.GetExtension(src), ".slddrw", StringComparison.OrdinalIgnoreCase) &&
+                            renameByPath.TryGetValue(Path.ChangeExtension(src, ".sldprt"), out mapped))
+                            keepName = mapped + Path.GetExtension(src);
+                    }
                     string dest = Path.Combine(targetFolder, keepName);
                     if (topNewBaseName != null && (File.Exists(dest) ||
                         saveTo.Take(i).Any(p => string.Equals(p, dest, StringComparison.OrdinalIgnoreCase))))
