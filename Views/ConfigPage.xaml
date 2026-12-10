@@ -161,7 +161,7 @@
                                  HorizontalContentAlignment="Center"
                                      
                                  />
-                        <ComboBox Width="65" Margin="0,0,8,0" SelectedValuePath="Content" SelectedValue="{Binding Configuration.WorkingWidthUnit, Mode=TwoWay}">
+                        <ComboBox Width="65" Margin="0,0,8,0" SelectedValuePath="Content" Tag="WorkingWidth" SelectionChanged="EngineeringUnit_Changed" SelectedValue="{Binding Configuration.WorkingWidthUnit, Mode=TwoWay}">
                             <ComboBoxItem Content="in"/>
                             <ComboBoxItem Content="mm"/>
                             <ComboBoxItem Content="ft+in"/>
@@ -174,7 +174,7 @@
                                  HorizontalContentAlignment="Center"
                                   
                                  />
-                        <ComboBox Width="65" Margin="0,0,8,0" SelectedValuePath="Content" SelectedValue="{Binding Configuration.WorkingDepthUnit, Mode=TwoWay}">
+                        <ComboBox Width="65" Margin="0,0,8,0" SelectedValuePath="Content" Tag="WorkingDepth" SelectionChanged="EngineeringUnit_Changed" SelectedValue="{Binding Configuration.WorkingDepthUnit, Mode=TwoWay}">
                             <ComboBoxItem Content="in"/>
                             <ComboBoxItem Content="mm"/>
                             <ComboBoxItem Content="ft+in"/>
@@ -187,7 +187,7 @@
                                  HorizontalContentAlignment="Center"
                                      
                                  />
-                        <ComboBox Width="65" Margin="0,0,8,0" SelectedValuePath="Content" SelectedValue="{Binding Configuration.WorkingHeightUnit, Mode=TwoWay}">
+                        <ComboBox Width="65" Margin="0,0,8,0" SelectedValuePath="Content" Tag="WorkingHeight" SelectionChanged="EngineeringUnit_Changed" SelectedValue="{Binding Configuration.WorkingHeightUnit, Mode=TwoWay}">
                             <ComboBoxItem Content="in"/>
                             <ComboBoxItem Content="mm"/>
                             <ComboBoxItem Content="ft+in"/>
@@ -207,7 +207,7 @@
                                  Tag="Enter WH value"
                                  
                                  />
-                        <ComboBox Width="65" Margin="0,0,8,0" SelectedValuePath="Content" SelectedValue="{Binding Configuration.WorkingSurfaceHeightUnit, Mode=TwoWay}">
+                        <ComboBox Width="65" Margin="0,0,8,0" SelectedValuePath="Content" Tag="WorkingSurfaceHeight" SelectionChanged="EngineeringUnit_Changed" SelectedValue="{Binding Configuration.WorkingSurfaceHeightUnit, Mode=TwoWay}">
                             <ComboBoxItem Content="in"/>
                             <ComboBoxItem Content="mm"/>
                             <ComboBoxItem Content="ft+in"/>
@@ -288,7 +288,7 @@
                                  Tag="Enter CFM value"
                                  
                                  />
-                        <ComboBox Width="65" Margin="0,0,8,0" SelectedValuePath="Content" SelectedValue="{Binding Configuration.AirflowVolumeUnit, Mode=TwoWay}">
+                        <ComboBox Width="65" Margin="0,0,8,0" SelectedValuePath="Content" Tag="AirflowVolume" SelectionChanged="EngineeringUnit_Changed" SelectedValue="{Binding Configuration.AirflowVolumeUnit, Mode=TwoWay}">
                             <ComboBoxItem Content="CFM"/>
                             <ComboBoxItem Content="L/s"/>
                             <ComboBoxItem Content="m3/h"/>
