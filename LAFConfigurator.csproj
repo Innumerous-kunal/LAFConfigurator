@@ -231,6 +231,7 @@
     <Compile Include="Services\ConfigurationFileService.cs" />
     <Compile Include="Services\ConfigurationMapper.cs" />
     <Compile Include="Services\ConfigurationValidator.cs" />
+    <Compile Include="Services\LafNumberRegister.cs" />
     <Compile Include="Services\GenerationContext.cs" />
     <Compile Include="Services\GenerationResult.cs" />
     <Compile Include="Services\GenerationService.cs" />
