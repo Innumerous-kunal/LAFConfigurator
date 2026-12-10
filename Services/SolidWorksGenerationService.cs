@@ -2172,6 +2172,43 @@ namespace LAFConfigurator.Services
         /// Returns the copied top assembly and its drawing (both with original names).
         /// Best-effort: any failure is logged and returns false; the run continues.
         /// </summary>
+        // Inspect the dependency graph before permitting equation edits. Do not
+        // break in-context references between documents inside the copied skeleton.
+        public void AuditLafDependencies(string path, string folder)
+        {
+            string root = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            var dependencies = _swApp.GetDocumentDependencies2(path, true, true, false) as object[];
+            // COM may return a string[] (also covariant with object[]).
+            if (dependencies == null || dependencies.Length == 0 || dependencies.Length % 2 != 0)
+                throw new IOException("Cannot establish copied CAD dependency graph.");
+            for (int i = 1; i < dependencies.Length; i += 2)
+            {
+                string reference = Convert.ToString(dependencies[i]);
+                if (string.IsNullOrWhiteSpace(reference) ||
+                    !Path.IsPathRooted(reference) ||
+                    !Path.GetFullPath(reference).StartsWith(root, StringComparison.OrdinalIgnoreCase) ||
+                    !File.Exists(reference))
+                    throw new IOException("Dependency outside copied skeleton or missing: " + reference);
+                LoggerService.Log("SolidWorksGenerationService", "Copied dependency: " + reference);
+            }
+            var models = new List<ModelDoc2> { ActiveModel };
+            foreach (object item in (object[])ActiveAssembly.GetComponents(false))
+            {
+                var component = (Component2)item;
+                if (component.IsSuppressed()) continue;
+                var model = component.GetModelDoc2() as ModelDoc2;
+                if (model == null) throw new IOException("Cannot inspect component equations: " + component.GetPathName());
+                models.Add(model);
+            }
+            foreach (var model in models)
+            {
+                var equations = model.GetEquationMgr();
+                if (equations != null && equations.LinkToFile)
+                    throw new IOException("External equation file link requires review: " + model.GetPathName() + " -> " + equations.FilePath);
+            }
+            LoggerService.Log("SolidWorksGenerationService", "Copied dependency and active equation-file audit passed.");
+        }
+
         public void VerifyAndRebuildLafCopy(string path, string folder)
         {
             if (!OpenAssembly(path)) throw new IOException("Cannot open copied assembly.");
