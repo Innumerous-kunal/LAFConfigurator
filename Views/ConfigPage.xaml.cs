@@ -170,45 +170,37 @@ namespace LAFConfigurator.Views
                     EngineeringStatus.Text = "Engineering workbook missing: " + path;
                     return;
                 }
-                using (var workbook = new ClosedXML.Excel.XLWorkbook(path))
+                var result = LafEngineeringService.Calculate(c);
+                double cfm = result.AirflowCfm;
+                double available = result.AvailableFilterArea;
+                double required = result.RequiredFilterArea;
+                double factor = c.AirflowVolumeUnit == "L/s" ? 0.4719474432 :
+                    c.AirflowVolumeUnit == "m3/h" ? 1.69901079552 :
+                    c.AirflowVolumeUnit == "m3/min" ? 0.028316846592 : 1;
+                if (double.IsNaN(cfm) || double.IsInfinity(cfm) || cfm <= 0 ||
+                    double.IsNaN(available) || double.IsInfinity(available) ||
+                    double.IsNaN(required) || double.IsInfinity(required))
+                    throw new System.InvalidOperationException("Invalid engineering workbook results.");
+                c.AirflowVolume = (cfm * factor).ToString("0.######", System.Globalization.CultureInfo.InvariantCulture);
+                EngineeringStatus.Text = "Filter area: " + available.ToString("0.00") + " / " +
+                    required.ToString("0.00") + " ft² (available / required)" +
+                    (available < required ? " — Increase width or depth" : " — Sufficient");
+                if (available < required && w / 304.8 > 2.0 / 12.0)
                 {
-                    var sheet = workbook.Worksheet("Sheet2");
-                    sheet.Cell("L3").Value = w / 304.8;
-                    sheet.Cell("L4").Value = d / 304.8;
-                    sheet.Cell("L5").Value = h / 304.8;
-                    sheet.Cell("L7").Value = velocity;
-                    sheet.Cell("L17").FormulaA1 = "IF(L16<=L15,1,0)";
-                    double cfm = sheet.Cell("L9").GetDouble();
-                    double available = sheet.Cell("L15").GetDouble();
-                    double required = sheet.Cell("L16").GetDouble();
-                    double factor = c.AirflowVolumeUnit == "L/s" ? 0.4719474432 :
-                        c.AirflowVolumeUnit == "m3/h" ? 1.69901079552 :
-                        c.AirflowVolumeUnit == "m3/min" ? 0.028316846592 : 1;
-                    if (double.IsNaN(cfm) || double.IsInfinity(cfm) || cfm <= 0 ||
-                        double.IsNaN(available) || double.IsInfinity(available) ||
-                        double.IsNaN(required) || double.IsInfinity(required))
-                        throw new System.InvalidOperationException("Invalid engineering workbook results.");
-                    c.AirflowVolume = (cfm * factor).ToString("0.######", System.Globalization.CultureInfo.InvariantCulture);
-                    EngineeringStatus.Text = "Filter area: " + available.ToString("0.00") + " / " +
-                        required.ToString("0.00") + " ft² (available / required)" +
-                        (available < required ? " — Increase width or depth" : " — Sufficient");
-                    if (available < required && w / 304.8 > 2.0 / 12.0)
-                    {
-                        double minimumDepthIn = (w / 25.4) * (h / 25.4) /
-                            (0.9 * (w / 25.4 - 2)) + 2;
-                        EngineeringStatus.Text += ". Recommended minimum depth: " +
-                            (c.WorkingDepthUnit == "mm"
-                                ? System.Math.Ceiling(minimumDepthIn * 25.4) + " mm"
-                                : c.WorkingDepthUnit == "ft+in"
-                                    ? ((int)System.Math.Ceiling(minimumDepthIn) / 12) + "+" +
-                                      ((int)System.Math.Ceiling(minimumDepthIn) % 12) + " ft+in"
-                                    : System.Math.Ceiling(minimumDepthIn) + " in") +
-                            (minimumDepthIn > 60 ? " (exceeds allowed depth)" : "");
-                    }
-                    if (cfm < 200 || cfm > 2000)
-                        EngineeringStatus.Text += " — Airflow outside 200–2000 CFM; generation blocked.";
-                    workbook.Save();
+                    double minimumDepthIn = (w / 25.4) * (h / 25.4) /
+                        (0.9 * (w / 25.4 - 2)) + 2;
+                    EngineeringStatus.Text += ". Recommended minimum depth: " +
+                        (c.WorkingDepthUnit == "mm"
+                            ? System.Math.Ceiling(minimumDepthIn * 25.4) + " mm"
+                            : c.WorkingDepthUnit == "ft+in"
+                                ? ((int)System.Math.Ceiling(minimumDepthIn) / 12) + "+" +
+                                  ((int)System.Math.Ceiling(minimumDepthIn) % 12) + " ft+in"
+                                : System.Math.Ceiling(minimumDepthIn) + " in") +
+                        (minimumDepthIn > 60 ? " (exceeds allowed depth)" : "");
                 }
+                if (cfm < 200 || cfm > 2000)
+                    EngineeringStatus.Text += " — Airflow outside 200–2000 CFM; generation blocked.";
+
             }
             catch (System.Exception ex)
             {
