@@ -190,7 +190,14 @@ namespace LAFConfigurator.Services
             {
                 LoggerService.Log("GenerationService", "Generating assembly number");
 
-                if (PdmEnabled(context))
+                if (string.Equals(context.Configuration?.Model, "VLAF", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (PdmEnabled(context))
+                        throw new InvalidOperationException("VLAF demonstration requires PDM disabled.");
+                    var register = new LafNumberRegister(context.Settings.NumberingRegisterExcel);
+                    context.AssemblyNumber = register.Reserve(true, 1, 4, context.Configuration.WorkOrderNumber);
+                }
+                else if (PdmEnabled(context))
                 {
                     // The top machine assembly is itself a generated custom variant, so it uses
                     // the same composed number as the change parts (assembly serial scheme).
