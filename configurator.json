@@ -1,10 +1,41 @@
 {
-  "//": "VLAF component mapping. Modules intentionally empty until verified LAF mapping sheets are available.",
+  "//": "VLAF initial skeleton demo: SS 304 worktable and side walls, SS 316L main body and HEPA already present. No insertion rules until additional CAD is ready.",
   "StandardRoot": "D:\\Projects\\LAF\\CAD\\Component Library",
   "StandardPartsSegment": "Standard parts",
   "LHtoRHFolder": "VLAF",
   "RHtoLHFolder": "VLAF",
   "CommonRoot": "D:\\Projects\\LAF\\CAD\\Component Library\\Common parts",
   "GeneratedRoot": "D:\\Projects\\LAF\\Output Folder",
-  "Modules": []
+  "Modules": [
+    {
+      "Field": "WorktableMaterial",
+      "Is": "Tempered Glass",
+      "PendingNote": "CAD not ready; no component inserted. Initial skeleton remains unchanged."
+    },
+    {
+      "Field": "SideWallMaterial",
+      "Is": "Tempered Glass",
+      "PendingNote": "CAD not ready; no component inserted. Initial skeleton remains unchanged."
+    },
+    {
+      "Field": "MainBodyMaterial",
+      "Is": "Epoxy coated steel",
+      "PendingNote": "CAD not ready; no component inserted. Initial skeleton remains unchanged."
+    },
+    {
+      "Field": "PreFilterSize",
+      "Is": ">1 µm",
+      "PendingNote": "CAD not ready; no component inserted. Initial skeleton remains unchanged."
+    },
+    {
+      "Field": "PreFilterSize",
+      "Is": ">3 µm",
+      "PendingNote": "CAD not ready; no component inserted. Initial skeleton remains unchanged."
+    },
+    {
+      "Field": "PreFilterSize",
+      "Is": ">5 µm",
+      "PendingNote": "CAD not ready; no component inserted. Initial skeleton remains unchanged."
+    }
+  ]
 }
