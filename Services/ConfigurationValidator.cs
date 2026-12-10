@@ -32,33 +32,13 @@ namespace LAFConfigurator.Services
                 "VLAF");
 
             // Working dimensions
-            if (!PositiveWholeNumber(config.WorkingWidth))
-                errors.Add("Working width must be a positive whole number.");
+            ValidateDimension(errors, config.WorkingWidth, config.WorkingWidthUnit, "Working width", 12, 96);
 
-            RequireSupportedValue(
-                errors, config.WorkingWidthUnit, "Working width unit",
-                "in", "mm");
+            ValidateDimension(errors, config.WorkingDepth, config.WorkingDepthUnit, "Working depth", 12, 60);
 
-            if (!PositiveWholeNumber(config.WorkingDepth))
-                errors.Add("Working depth must be a positive whole number.");
+            ValidateDimension(errors, config.WorkingHeight, config.WorkingHeightUnit, "Working height", 12, 60);
 
-            RequireSupportedValue(
-                errors, config.WorkingDepthUnit, "Working depth unit",
-                "in", "mm");
-
-            if (!PositiveWholeNumber(config.WorkingHeight))
-                errors.Add("Working height must be a positive whole number.");
-
-            RequireSupportedValue(
-                errors, config.WorkingHeightUnit, "Working height unit",
-                "in", "mm");
-
-            if (!PositiveWholeNumber(config.WorkingSurfaceHeight))
-                errors.Add("Working surface height must be a positive whole number.");
-
-            RequireSupportedValue(
-                errors, config.WorkingSurfaceHeightUnit, "Working surface height unit",
-                "in", "mm");
+            ValidateDimension(errors, config.WorkingSurfaceHeight, config.WorkingSurfaceHeightUnit, "Working surface height", 20, 30);
 
             // Filtration and air cleanliness
             RequireSupportedValue(
@@ -93,6 +73,11 @@ namespace LAFConfigurator.Services
             RequireSupportedValue(
                 errors, config.AirflowVolumeUnit, "Airflow volume unit",
                 "CFM", "L/s", "m3/h", "m3/min");
+
+            double airflow;
+            if (TryAirflowCfm(config.AirflowVolume, config.AirflowVolumeUnit, out airflow)
+                && (airflow < 200 || airflow > 2000))
+                errors.Add("Airflow volume must be between 200 and 2000 CFM.");
 
             // Material selection
             RequireSupportedValue(
@@ -141,16 +126,56 @@ namespace LAFConfigurator.Services
             }
         }
 
-        private static bool PositiveWholeNumber(string value)
+        // Demo input format: whole inches/mm, or feet+inches such as 4+6.
+        public static bool TryDimensionMm(string value, string unit, out double mm)
         {
-            int number;
+            mm = 0;
+            int n;
+            if (unit == "ft+in")
+            {
+                var parts = (value ?? "").Split('+');
+                int feet, inches;
+                if (parts.Length != 2 ||
+                    !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out feet) ||
+                    !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out inches) ||
+                    feet < 0 || inches < 0 || inches > 11)
+                    return false;
+                mm = (feet * 12.0 + inches) * 25.4;
+                return mm > 0;
+            }
+            if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out n) || n <= 0)
+                return false;
+            if (unit == "in") mm = n * 25.4;
+            else if (unit == "mm") mm = n;
+            else return false;
+            return true;
+        }
 
-            return int.TryParse(
-                value,
-                NumberStyles.None,
-                CultureInfo.InvariantCulture,
-                out number)
-                && number > 0;
+        private static void ValidateDimension(List<string> errors, string value, string unit,
+            string label, int minIn, int maxIn)
+        {
+            double mm;
+            if (!TryDimensionMm(value, unit, out mm))
+                errors.Add(label + " requires a positive whole number or feet+inches (e.g. 4+6).");
+            else if (mm < minIn * 25.4 - 0.000001 || mm > maxIn * 25.4 + 0.000001)
+                errors.Add(label + " must be between " + minIn + " and " + maxIn + " inches.");
+        }
+
+        public static bool TryAirflowCfm(string value, string unit, out double cfm)
+        {
+            cfm = 0;
+            double n;
+            if (!Positive(value) || !double.TryParse(value, NumberStyles.AllowDecimalPoint,
+                CultureInfo.InvariantCulture, out n)) return false;
+            switch (unit)
+            {
+                case "CFM": cfm = n; break;
+                case "L/s": cfm = n / 0.4719474432; break;
+                case "m3/h": cfm = n / 1.69901079552; break;
+                case "m3/min": cfm = n / 0.028316846592; break;
+                default: return false;
+            }
+            return !double.IsInfinity(cfm);
         }
 
         private static bool Positive(string value)
