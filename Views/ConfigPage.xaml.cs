@@ -130,6 +130,41 @@ namespace LAFConfigurator.Views
             }
         }
 
+        private void EngineeringUnit_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (_vm == null || State.ApplicationState.IsLoadingConfiguration || !IsLoaded ||
+                e.RemovedItems.Count != 1 || e.AddedItems.Count != 1)
+                return;
+            var combo = sender as ComboBox;
+            var oldItem = e.RemovedItems[0] as ComboBoxItem;
+            var newItem = e.AddedItems[0] as ComboBoxItem;
+            if (combo == null || oldItem == null || newItem == null) return;
+            var property = _vm.Configuration.GetType().GetProperty(combo.Tag as string ?? "");
+            if (property == null) return;
+            string value = property.GetValue(_vm.Configuration) as string;
+            string oldUnit = oldItem.Content as string;
+            string newUnit = newItem.Content as string;
+            double normalized;
+            string converted;
+            if (combo.Tag as string == "AirflowVolume")
+            {
+                if (!ConfigurationValidator.TryAirflowCfm(value, oldUnit, out normalized)) return;
+                double factor = newUnit == "L/s" ? 0.4719474432 :
+                    newUnit == "m3/h" ? 1.69901079552 :
+                    newUnit == "m3/min" ? 0.028316846592 : 1;
+                converted = (normalized * factor).ToString("0.######", System.Globalization.CultureInfo.InvariantCulture);
+            }
+            else
+            {
+                if (!ConfigurationValidator.TryDimensionMm(value, oldUnit, out normalized)) return;
+                int inches = (int)System.Math.Round(normalized / 25.4, System.MidpointRounding.AwayFromZero);
+                converted = newUnit == "ft+in" ? (inches / 12) + "+" + (inches % 12) :
+                    (newUnit == "mm" ? System.Math.Round(normalized, System.MidpointRounding.AwayFromZero) : inches)
+                    .ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+            property.SetValue(_vm.Configuration, converted);
+        }
+
         #region Numeric Validation
 
         // Ceiling height is a direct text binding (not a VM setter), so drive its preview photo
