@@ -2172,6 +2172,28 @@ namespace LAFConfigurator.Services
         /// Returns the copied top assembly and its drawing (both with original names).
         /// Best-effort: any failure is logged and returns false; the run continues.
         /// </summary>
+        public void VerifyAndRebuildLafCopy(string path, string folder)
+        {
+            if (!OpenAssembly(path)) throw new IOException("Cannot open copied assembly.");
+            string root = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            if (!string.Equals(Path.GetFullPath(ActiveModel.GetPathName()), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Wrong active assembly.");
+            ResolveLightweightComponents();
+            var components = ActiveAssembly.GetComponents(false) as object[];
+            if (components == null || components.Length == 0) throw new IOException("No copied components resolved.");
+            foreach (object item in components)
+            {
+                var component = (Component2)item;
+                string reference = component.GetPathName();
+                if (string.IsNullOrWhiteSpace(reference) || !Path.GetFullPath(reference).StartsWith(root, StringComparison.OrdinalIgnoreCase) || !File.Exists(reference))
+                    throw new IOException("Unisolated or missing component: " + reference);
+            }
+            // Rebuild in memory only. External equation and feature references require
+            // separate verification before saving any modified CAD.
+            if (!ActiveModel.ForceRebuild3(false))
+                throw new IOException("Copied assembly rebuild reported errors.");
+        }
+
         public bool RunPackAndGoKeepNames(
             string sourcePath,
             string targetFolder,
@@ -2199,7 +2221,7 @@ namespace LAFConfigurator.Services
                 _swApp.OpenDoc6(
                     sourcePath,
                     DocumentTypeOf(sourcePath),
-                    (int)swOpenDocOptions_e.swOpenDocOptions_Silent,
+                    (int)swOpenDocOptions_e.swOpenDocOptions_Silent | (topNewBaseName != null ? (int)swOpenDocOptions_e.swOpenDocOptions_ReadOnly : 0),
                     string.Empty,
                     ref errors,
                     ref warnings);
@@ -2223,8 +2245,8 @@ namespace LAFConfigurator.Services
 
                 pg.IncludeDrawings = true;              // carry each drawing beside its model
                 pg.IncludeSimulationResults = false;
-                pg.IncludeToolboxComponents = false;
-                pg.IncludeSuppressed = false;
+                pg.IncludeToolboxComponents = topNewBaseName != null;
+                pg.IncludeSuppressed = topNewBaseName != null;
                 pg.FlattenToSingleFolder = true;
 
                 string folder = targetFolder.EndsWith("\\") ? targetFolder : targetFolder + "\\";
