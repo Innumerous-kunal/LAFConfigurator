@@ -184,6 +184,10 @@ namespace LAFConfigurator.Views
                     double factor = c.AirflowVolumeUnit == "L/s" ? 0.4719474432 :
                         c.AirflowVolumeUnit == "m3/h" ? 1.69901079552 :
                         c.AirflowVolumeUnit == "m3/min" ? 0.028316846592 : 1;
+                    if (double.IsNaN(cfm) || double.IsInfinity(cfm) || cfm <= 0 ||
+                        double.IsNaN(available) || double.IsInfinity(available) ||
+                        double.IsNaN(required) || double.IsInfinity(required))
+                        throw new System.InvalidOperationException("Invalid engineering workbook results.");
                     c.AirflowVolume = (cfm * factor).ToString("0.######", System.Globalization.CultureInfo.InvariantCulture);
                     EngineeringStatus.Text = "Filter area: " + available.ToString("0.00") + " / " +
                         required.ToString("0.00") + " ft² (available / required)" +
@@ -193,9 +197,16 @@ namespace LAFConfigurator.Views
                         double minimumDepthIn = (w / 25.4) * (h / 25.4) /
                             (0.9 * (w / 25.4 - 2)) + 2;
                         EngineeringStatus.Text += ". Recommended minimum depth: " +
-                            System.Math.Ceiling(minimumDepthIn) + " in" +
+                            (c.WorkingDepthUnit == "mm"
+                                ? System.Math.Ceiling(minimumDepthIn * 25.4) + " mm"
+                                : c.WorkingDepthUnit == "ft+in"
+                                    ? ((int)System.Math.Ceiling(minimumDepthIn) / 12) + "+" +
+                                      ((int)System.Math.Ceiling(minimumDepthIn) % 12) + " ft+in"
+                                    : System.Math.Ceiling(minimumDepthIn) + " in") +
                             (minimumDepthIn > 60 ? " (exceeds allowed depth)" : "");
                     }
+                    if (cfm < 200 || cfm > 2000)
+                        EngineeringStatus.Text += " — Airflow outside 200–2000 CFM; generation blocked.";
                     workbook.Save();
                 }
             }
