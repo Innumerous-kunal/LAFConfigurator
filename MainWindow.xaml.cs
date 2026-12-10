@@ -18,6 +18,8 @@ namespace LAFConfigurator
         
         private readonly ConfigurationFileService _fileService =
                      new ConfigurationFileService();
+        private readonly ConfigurationMapper _configurationMapper =
+                     new ConfigurationMapper();
 
         private bool _isLoadingConfiguration = false;
 
@@ -111,37 +113,36 @@ namespace LAFConfigurator
             ApplicationState.CurrentConfigurationFile = null;
         }
 
+
         private ConfigurationFile CreateConfigurationFile()
         {
-            return new ConfigurationFile
-            {
-                ProjectInfo = new ProjectInfo
-                {
-                    ProjectName = "LAF Configurator",
-                    Version = "1.0",
-                    SavedBy = Environment.UserName,
-                    SavedDate = DateTime.Now.ToString("yyyy-MM-dd"),
-                    SavedTime = DateTime.Now.ToString("HH:mm:ss"),
-                    WorkOrder = ApplicationState.CurrentConfiguration.WorkOrderNumber,
-                    Machine = ApplicationState.CurrentConfiguration.Machine,
-                    LastGeneratedAssembly = ""
-                },
+            string lastGeneratedAssembly = string.Empty;
 
-                MachineConfiguration = ApplicationState.CurrentConfiguration
-            };
+            if (_fileService.HasFile)
+            {
+                var existingFile = _fileService.Read(
+                    _fileService.GetCurrentFile());
+
+                lastGeneratedAssembly =
+                    existingFile.ProjectInfo.LastGeneratedAssembly
+                    ?? string.Empty;
+            }
+
+            return _configurationMapper.Export(lastGeneratedAssembly);
         }
+
 
         private void ApplyConfiguration(ConfigurationFile file)
         {
-            ApplicationState.CurrentConfiguration.CopyFrom(file.MachineConfiguration);
-
+            _configurationMapper.Import(file);
         }
+
 
         private void SaveAs_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new SaveFileDialog
             {
-                Filter = "NKP Configuration (*.json)|*.json",
+                Filter = "LAF Configuration (*.json)|*.json",
                 DefaultExt = ".json",
                 AddExtension = true,
                 FileName = ApplicationState.CurrentConfiguration.WorkOrderNumber
@@ -150,26 +151,39 @@ namespace LAFConfigurator
             if (dialog.ShowDialog() != true)
                 return;
 
-            var file = CreateConfigurationFile();
+            try
+            {
+                var file = CreateConfigurationFile();
 
-            _fileService.Save(file, dialog.FileName);
+                _fileService.Save(file, dialog.FileName);
 
-            MessageBox.Show(
-                "Configuration saved successfully.",
-                "Save",
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
+                MessageBox.Show(
+                    "Configuration saved successfully.",
+                    "Save",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    ex.Message,
+                    "Save Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
         }
 
+
         /// <summary>
-        /// Public entry point for the "Save Progress" button on the config page. Saves the WHOLE
-        /// configuration - the specification (machine) fields AND the vial table - to JSON, to the
-        /// current file if one is open, otherwise prompting for a location.
+        /// Saves the current LAF configuration using the versioned
+        /// JSON format. Updates the current file if one exists,
+        /// otherwise prompts for a save location.
         /// </summary>
         public void SaveProgress()
         {
             Save_Click(this, new RoutedEventArgs());
         }
+
 
         private void Save_Click(object sender, RoutedEventArgs e)
         {
@@ -179,16 +193,28 @@ namespace LAFConfigurator
                 return;
             }
 
-            var file = CreateConfigurationFile();
+            try
+            {
+                var file = CreateConfigurationFile();
 
-            _fileService.Save(file);
+                _fileService.Save(file);
 
-            MessageBox.Show(
-                "Configuration updated successfully.",
-                "Save",
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
+                MessageBox.Show(
+                    "Configuration updated successfully.",
+                    "Save",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    ex.Message,
+                    "Save Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
         }
+
 
         private void LoadConfiguration_Click(object sender, RoutedEventArgs e)
         {
@@ -222,14 +248,30 @@ namespace LAFConfigurator
             if (string.IsNullOrWhiteSpace(fileName))
                 return;
 
+
+            if (!ConfirmUnsavedChanges())
+                return;
+
+            bool previousLoadingState =
+                ApplicationState.IsLoadingConfiguration;
+
+            bool previousDirtyState =
+                ApplicationState.IsDirty;
+
+            LafConfigurationData previousData = null;
+
             try
             {
+                // Read and validate without changing the active file.
+                var file = _fileService.Read(fileName);
+
+                // Keep a snapshot in case applying the configuration fails.
+                previousData = ConfigurationMapper.ToData(
+                    ApplicationState.CurrentConfiguration);
+
                 _isLoadingConfiguration = true;
+                ApplicationState.IsLoadingConfiguration = true;
 
-                var file = _fileService.Load(fileName);
-
-                // Block the preview before the configuration is applied - writing the fields
-                // would otherwise pick a photo, and a load must leave the Preview Window blank.
                 _configPage.BeginConfigurationLoad();
 
                 ApplyConfiguration(file);
@@ -240,7 +282,8 @@ namespace LAFConfigurator
 
                 MainTabControl.SelectedIndex = 0;
 
-                _isLoadingConfiguration = false;
+                // Accept the file only after the configuration is applied.
+                _fileService.AcceptLoadedFile(fileName);
 
                 MessageBox.Show(
                     "Configuration loaded successfully.",
@@ -250,17 +293,44 @@ namespace LAFConfigurator
             }
             catch (Exception ex)
             {
+                string errorMessage = ex.Message;
+
+                if (previousData != null)
+                {
+                    try
+                    {
+                        _configPage.BeginConfigurationLoad();
+
+                        ConfigurationMapper.ApplyData(
+                            previousData,
+                            ApplicationState.CurrentConfiguration);
+
+                        _configPage.LoadConfigurationToUI();
+                    }
+                    catch (Exception restoreException)
+                    {
+                        errorMessage +=
+                            "\n\nRestoring the previous configuration failed: " +
+                            restoreException.Message;
+                    }
+                }
+
+                ApplicationState.IsDirty = previousDirtyState;
 
                 MessageBox.Show(
-                    ex.Message,
+                    errorMessage,
                     "Load Error",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
             }
             finally
             {
+                ApplicationState.IsLoadingConfiguration =
+                    previousLoadingState;
+
                 _isLoadingConfiguration = false;
             }
+
         }
 
         private bool ConfirmUnsavedChanges()

@@ -414,8 +414,10 @@ namespace LAFConfigurator.Services.Reporting
             SetText(sheet.Cell(row, "N"), Text(config?.ControlUnit));
             SetText(sheet.Cell(row, "O"), Text(config?.ExhaustValveType));
             SetText(sheet.Cell(row, "P"), YesNo(config?.ExhaustBlowerFilter));
-            SetText(sheet.Cell(row, "Q"), Text(config?.ThirdWashCycle));
-            SetText(sheet.Cell(row, "R"), FilterSizes(config));
+            // Legacy wash cycle and filter columns.
+            // Retained temporarily to preserve the existing database layout.
+            SetText(sheet.Cell(row, "Q"), string.Empty);
+            SetText(sheet.Cell(row, "R"), string.Empty);
             SetText(sheet.Cell(row, "S"), Text(config?.FilterHousingMake));
             SetText(sheet.Cell(row, "T"), Text(config?.UtilityValveMake));
 
@@ -447,35 +449,6 @@ namespace LAFConfigurator.Services.Reporting
             string height = Text(config?.TransportHeight);
 
             return height == "920" ? "920 (standard)" : height;
-        }
-
-        /// <summary>
-        /// The four wash filter meshes as one "(RW,PW,WFI,CA)" value, matching the column header.
-        /// The UI stores them as "5 micron"; only the number is recorded.
-        /// </summary>
-        private static string FilterSizes(MachineConfiguration config)
-        {
-            if (config == null)
-                return string.Empty;
-
-            string rw = MicronValue(config.RWFilter);
-            string pw = MicronValue(config.PWFilter);
-            string wfi = MicronValue(config.WFIFilter);
-            string ca = MicronValue(config.CompressedAirFilter);
-
-            if (rw.Length == 0 && pw.Length == 0 && wfi.Length == 0 && ca.Length == 0)
-                return string.Empty;
-
-            return "(" + rw + "," + pw + "," + wfi + "," + ca + ")";
-        }
-
-        private static string MicronValue(string filter)
-        {
-            string value = Text(filter);
-
-            int micron = value.IndexOf("micron", StringComparison.OrdinalIgnoreCase);
-
-            return micron >= 0 ? value.Substring(0, micron).Trim() : value;
         }
 
         private static string VialType(VialSelectionModel vial)

@@ -2059,11 +2059,11 @@ namespace LAFConfigurator.Services
         }
 
 
+
         /// <summary>
-        /// Writes the operator's chosen configuration to a JSON file in the run's output
-        /// folder: every machine + change-part UI field, the selected vials, the generation
-        /// mode, and the timestamp / user / assembly number. Best-effort - a failure here
-        /// never fails the run.
+        /// Writes the complete LAF configuration and generation metadata
+        /// to a versioned JSON file in the assembly output folder.
+        /// Best-effort: an export failure is logged as a warning.
         /// </summary>
         private void WriteConfigurationJson(GenerationContext context)
         {
@@ -2074,29 +2074,35 @@ namespace LAFConfigurator.Services
 
                 string folder = AssemblyFolder(context);
 
-                string user = (context.Settings != null && context.Settings.PDM != null)
-                    ? context.Settings.PDM.UserName
-                    : null;
+                string user =
+                    (context.Settings != null &&
+                     context.Settings.PDM != null)
+                        ? context.Settings.PDM.UserName
+                        : null;
+
                 if (string.IsNullOrWhiteSpace(user))
                     user = System.Environment.UserName;
 
                 string path = new ConfigurationExporter().Export(
                     context.Configuration,
-                    context.Vials,
                     folder,
                     context.GenerationType.ToString(),
                     context.AssemblyNumber,
                     user);
 
-                LoggerService.Log("GenerationService",
+                LoggerService.Log(
+                    "GenerationService",
                     "Configuration JSON written to the output folder: " + path);
             }
             catch (Exception ex)
             {
-                LoggerService.Warning("GenerationService",
-                    "Could not write the configuration JSON (continuing): " + ex.Message);
+                LoggerService.Warning(
+                    "GenerationService",
+                    "Could not write the configuration JSON (continuing): "
+                    + ex.Message);
             }
         }
+
 
         /// <summary>
         /// The Windows / PDM user this run is attributed to, for the JSON, the summary and the

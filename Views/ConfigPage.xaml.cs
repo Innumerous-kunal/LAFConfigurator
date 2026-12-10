@@ -18,8 +18,6 @@ namespace LAFConfigurator.Views
 
         private static ConfigViewModel _sharedVm;
 
-        private readonly ConfigurationValidator _validator = new ConfigurationValidator();
-
         public ConfigPage()
         {
             InitializeComponent();
@@ -34,13 +32,26 @@ namespace LAFConfigurator.Views
 
         }
 
+
         private void ConfigPage_Loaded(object sender, RoutedEventArgs e)
         {
-            if (string.IsNullOrWhiteSpace(_vm.Configuration.WorkOrderNumber))
+            if (State.ApplicationState.IsLoadingConfiguration)
+                return;
+
+            if (!string.IsNullOrWhiteSpace(
+                State.ApplicationState.CurrentConfigurationFile))
+                return;
+
+            if (State.ApplicationState.IsDirty)
+                return;
+
+            if (string.IsNullOrWhiteSpace(
+                _vm.Configuration.WorkOrderNumber))
             {
                 ResetForm();
             }
         }
+
 
         #region Reset
 
@@ -95,32 +106,6 @@ namespace LAFConfigurator.Views
         }
 
         #endregion
-
-        private bool ValidateConfiguration()
-        {
-            _vm.ProcessLog.Clear();
-
-            var errors = _validator.Validate(_vm.Configuration);
-
-            foreach (var error in errors)
-            {
-                _vm.ProcessLog.Add(error);
-            }
-
-            if (_vm.ProcessLog.Any())
-            {
-                MessageBox.Show(
-                    string.Join("\n", _vm.ProcessLog),
-                    "Validation Errors",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Warning);
-
-                return false;
-            }
-
-            return true;
-        }
-        
         /// <summary>
         /// Call before writing a loaded configuration onto the form. Applying it sets fields such
         /// as CeilingHeight, whose bindings drive the preview photo - and a load is not a
@@ -134,9 +119,15 @@ namespace LAFConfigurator.Views
 
         public void LoadConfigurationToUI()
         {
-            _vm.RefreshAllBindings();
-            _vm.SuppressPreview = false;
-            _vm.ClearPreview();
+            try
+            {
+                _vm.RefreshAllBindings();
+            }
+            finally
+            {
+                _vm.SuppressPreview = false;
+                _vm.ClearPreview();
+            }
         }
 
         #region Numeric Validation
@@ -181,9 +172,9 @@ namespace LAFConfigurator.Views
 
         private void Save_Click(object sender, RoutedEventArgs e)
         {
-            // Save the WHOLE configuration - specification fields AND the vial table - to JSON
-            // (MainWindow builds the ConfigurationFile from both). Falls back to the stub if the
-            // page is somehow not hosted in MainWindow.
+            // Save the current LAF specification using the versioned JSON format.
+            // MainWindow handles configuration persistence.
+            // Fall back to the view model command if MainWindow is unavailable.
             var main = Window.GetWindow(this) as LAFConfigurator.MainWindow;
             if (main != null)
                 main.SaveProgress();

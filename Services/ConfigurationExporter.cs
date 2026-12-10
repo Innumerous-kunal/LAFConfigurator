@@ -1,7 +1,8 @@
-﻿using Newtonsoft.Json;
+﻿
+using Newtonsoft.Json;
 using LAFConfigurator.Models;
 using System;
-using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 
 namespace LAFConfigurator.Services
@@ -9,75 +10,84 @@ namespace LAFConfigurator.Services
     public class ConfigurationExporter
     {
         /// <summary>
-        /// Writes the machine + change-part configuration the operator chose - every UI field,
-        /// the selected vials, the generation mode, and WHEN / WHO / which assembly number -
-        /// as a JSON file directly inside <paramref name="targetFolder"/> (the run's output
-        /// folder). Returns the file path. Numbers/part-codes are recorded as-is.
+        /// Exports the complete LAF configuration and generation
+        /// metadata as a versioned JSON file.
+        /// Returns the path of the exported file.
         /// </summary>
         public string Export(
             MachineConfiguration config,
-            List<VialSelectionModel> vials,
             string targetFolder,
             string generationMode,
             string assemblyNumber,
             string generatedBy)
         {
-            if (string.IsNullOrWhiteSpace(targetFolder))
-                throw new ArgumentException("Configuration export: no target folder given.");
+            if (config == null)
+                throw new ArgumentNullException(nameof(config));
 
-            Directory.CreateDirectory(targetFolder);
+            if (string.IsNullOrWhiteSpace(targetFolder))
+                throw new ArgumentException(
+                    "Configuration export: no target folder given.",
+                    nameof(targetFolder));
 
             DateTime now = DateTime.Now;
 
             var exportData = new ConfigurationExportModel
             {
-                GeneratedAtLocal = now.ToString("yyyy-MM-dd HH:mm:ss"),
-                GeneratedAtUtc = now.ToUniversalTime().ToString("o"),
+                SchemaVersion =
+                    ConfigurationExportModel.CurrentSchemaVersion,
+
+                GeneratedAtLocal = now.ToString(
+                    "yyyy-MM-dd HH:mm:ss",
+                    CultureInfo.InvariantCulture),
+
+                GeneratedAtUtc = now.ToUniversalTime().ToString(
+                    "o",
+                    CultureInfo.InvariantCulture),
+
                 GeneratedBy = generatedBy,
                 GenerationMode = generationMode,
                 AssemblyNumber = assemblyNumber,
 
-                WorkOrder = config.WorkOrderNumber,
-                CustomerName = config.CustomerName,
-                MachineRemarks = config.MachineRemarks,
-                Machine = config.Machine,
-                Model = config.Model,
-                ProductionDirection = config.ProductionDirection,
-                VialFeedMechanism = config.InfeedMechanism,
-                TankCount = config.TankCount,
-                TransportHeight = config.TransportHeight,
-                CeilingHeight = config.CeilingHeight,
-                ControlUnit = config.ControlUnit,
-
-                ExhaustBlowerFilter = config.ExhaustBlowerFilter,
-                ExhaustFilterMicron = config.ExhaustFilterMicron,
-                ExhaustValveType = config.ExhaustValveType,
-
-                ThirdWashCycle = config.ThirdWashCycle,
-
-                UtilityValveMake = config.UtilityValveMake,
-
-                FilterHousingMake = config.FilterHousingMake,
-
-                Vials = vials
+                MachineConfiguration =
+                    ConfigurationMapper.ToData(config)
             };
 
-            string json =
-                JsonConvert.SerializeObject(
-                    exportData,
-                    Formatting.Indented);
+            string json = JsonConvert.SerializeObject(
+                exportData,
+                Formatting.Indented);
 
-            // Name it after the assembly number when there is one, else the work order,
-            // else a stable default - so the file is easy to find and never overwrites a
-            // different machine's export.
+            // Prefer the generated assembly number.
+            // Fall back to the work order or a default name.
             string baseName =
-                !string.IsNullOrWhiteSpace(assemblyNumber) ? assemblyNumber
-                : !string.IsNullOrWhiteSpace(config.WorkOrderNumber) ? config.WorkOrderNumber
-                : "configuration";
+                !string.IsNullOrWhiteSpace(assemblyNumber)
+                    ? assemblyNumber
+                    : !string.IsNullOrWhiteSpace(config.WorkOrderNumber)
+                        ? config.WorkOrderNumber
+                        : "configuration";
 
-            string filePath = Path.Combine(targetFolder, baseName + ".json");
+            if (baseName.IndexOfAny(
+                Path.GetInvalidFileNameChars()) >= 0)
+            {
+                throw new ArgumentException(
+                    "Configuration export: invalid file name.");
+            }
 
-            File.WriteAllText(filePath, json);
+            Directory.CreateDirectory(targetFolder);
+
+            string filePath = Path.Combine(
+                targetFolder,
+                baseName + ".json");
+
+            // Never overwrite an existing configuration export.
+            using (var stream = new FileStream(
+                filePath,
+                FileMode.CreateNew,
+                FileAccess.Write,
+                FileShare.None))
+            using (var writer = new StreamWriter(stream))
+            {
+                writer.Write(json);
+            }
 
             return filePath;
         }

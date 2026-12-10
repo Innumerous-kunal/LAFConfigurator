@@ -329,14 +329,6 @@ namespace LAFConfigurator.ViewModels
             ProcessLog.Add($"Saved at {DateTime.Now}");
             MessageBox.Show("Progress saved (simulated)", "Save", MessageBoxButton.OK, MessageBoxImage.Information);
         }
-               
-        public bool ValidateMachineSpecification()
-        {
-            return !_validator
-                .Validate(Configuration)
-                .Any();
-        }
-
         public List<string> GetMachineValidationErrors()
         {
             return _validator.Validate(Configuration);
@@ -457,9 +449,9 @@ namespace LAFConfigurator.ViewModels
             if (errors.Any())
             {
                 MessageBox.Show(
-                    "Please complete the following:\n\n" +
+                    "Please correct the following configuration errors before generation:\n\n" +
                     string.Join("\n", errors),
-                    "Validation",
+                    "Configuration Validation",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
 

@@ -1,4 +1,4 @@
-using LAFConfigurator.Models;
+﻿using LAFConfigurator.Models;
 using LAFConfigurator.Services.Infrastructure;
 using PdfSharp.Drawing;
 using PdfSharp.Pdf;
@@ -121,7 +121,7 @@ namespace LAFConfigurator.Services.Reporting
 
             _gfx = XGraphics.FromPdfPage(_page);
             _y = TopMargin;
-        }     
+        }
         /// <summary>True when a row of the given height would run off the current page.</summary>
         private bool NeedsNewPage(double rowHeight)
         {
@@ -253,8 +253,6 @@ namespace LAFConfigurator.Services.Reporting
             DrawSpecRow("Machine Control Unit", Text(config?.ControlUnit), labelWidth, valueWidth);
             DrawSpecRow("Exhaust valve type", Text(config?.ExhaustValveType), labelWidth, valueWidth);
             DrawSpecRow("Exhaust pre-filter", YesNo(config?.ExhaustBlowerFilter), labelWidth, valueWidth);
-            DrawSpecRow("3rd wash type", Text(config?.ThirdWashCycle), labelWidth, valueWidth);
-            DrawSpecRow("Wash filter size for (RW,PW,WFI,CA)", FilterSizes(config), labelWidth, valueWidth);
             DrawSpecRow("Filter housing make", Text(config?.FilterHousingMake), labelWidth, valueWidth);
             DrawSpecRow("Utilities diaphragm valve make", Text(config?.UtilityValveMake), labelWidth, valueWidth);
         }
@@ -634,31 +632,6 @@ namespace LAFConfigurator.Services.Reporting
             string text = Text(value);
 
             return text.Length == 0 ? string.Empty : text + unit;
-        }
-
-        private static string FilterSizes(MachineConfiguration config)
-        {
-            if (config == null)
-                return string.Empty;
-
-            string rw = MicronValue(config.RWFilter);
-            string pw = MicronValue(config.PWFilter);
-            string wfi = MicronValue(config.WFIFilter);
-            string ca = MicronValue(config.CompressedAirFilter);
-
-            if (rw.Length == 0 && pw.Length == 0 && wfi.Length == 0 && ca.Length == 0)
-                return string.Empty;
-
-            return "(" + rw + "," + pw + "," + wfi + "," + ca + ")";
-        }
-
-        private static string MicronValue(string filter)
-        {
-            string value = Text(filter);
-
-            int micron = value.IndexOf("micron", StringComparison.OrdinalIgnoreCase);
-
-            return micron >= 0 ? value.Substring(0, micron).Trim() : value;
         }
 
         private static string YesNo(bool? value)

@@ -1,8 +1,10 @@
-﻿using Newtonsoft.Json;
+﻿using System;
+using Newtonsoft.Json;
 using LAFConfigurator.Models;
 using LAFConfigurator.State;
 using System.IO;
 using LAFConfigurator.Services.Infrastructure;
+
 
 namespace LAFConfigurator.Services
 {
@@ -12,6 +14,48 @@ namespace LAFConfigurator.Services
 
         public bool HasFile =>
             !string.IsNullOrWhiteSpace(CurrentFileName);
+
+        private static void ValidateFileStructure(
+            ConfigurationFile configuration)
+        {
+            if (configuration == null)
+            {
+                throw new InvalidDataException(
+                    "Invalid configuration file.");
+            }
+
+            if (string.IsNullOrWhiteSpace(configuration.SchemaVersion))
+            {
+                throw new InvalidDataException(
+                    "The configuration file has no schema version. " +
+                    "Legacy configuration files are not supported.");
+            }
+
+            if (!string.Equals(
+                configuration.SchemaVersion,
+                ConfigurationFile.CurrentSchemaVersion,
+                StringComparison.Ordinal))
+            {
+                throw new InvalidDataException(
+                    $"Unsupported configuration schema version " +
+                    $"'{configuration.SchemaVersion}'. " +
+                    $"Expected version " +
+                    $"'{ConfigurationFile.CurrentSchemaVersion}'.");
+            }
+
+            if (configuration.ProjectInfo == null)
+            {
+                throw new InvalidDataException(
+                    "Project information is missing.");
+            }
+
+            if (configuration.MachineConfiguration == null)
+            {
+                throw new InvalidDataException(
+                    "Machine configuration data is missing.");
+            }
+        }
+
 
         //----------------------------------------------------
         // Save
@@ -33,6 +77,8 @@ namespace LAFConfigurator.Services
         //----------------------------------------------------
         public void Save(ConfigurationFile configuration, string fileName)
         {
+            ValidateFileStructure(configuration);
+
             string json = JsonConvert.SerializeObject(
                 configuration,
                 Formatting.Indented);
@@ -49,47 +95,88 @@ namespace LAFConfigurator.Services
         //----------------------------------------------------
         // Load
         //----------------------------------------------------
-        public ConfigurationFile Load(string fileName)
+
+
+        public ConfigurationFile Read(string fileName)
         {
             if (!File.Exists(fileName))
+            {
                 throw new FileNotFoundException(
                     "Configuration file not found.",
                     fileName);
+            }
 
             string json = File.ReadAllText(fileName);
 
-            CurrentFileName = fileName;
-            ApplicationState.CurrentConfigurationFile = fileName;
-            ApplicationState.IsDirty = false;
+            ConfigurationFile config;
 
-            var config = JsonConvert.DeserializeObject<ConfigurationFile>(json);
-
-            if (config == null)
+            try
+            {
+                config = JsonConvert.DeserializeObject<ConfigurationFile>(json);
+            }
+            catch (JsonException ex)
+            {
                 throw new InvalidDataException(
-                    "Invalid configuration file.");
+                    "The configuration file contains invalid JSON " +
+                    "or incompatible data.",
+                    ex);
+            }
 
-            LoggerService.Log("ConfigurationFileService", "Loaded configuration from " + fileName);
+            ValidateFileStructure(config);
 
             return config;
         }
 
+        //Accept the loaded file and update the current file name and application state
+        public void AcceptLoadedFile(string fileName)
+        {
+            CurrentFileName = fileName;
+            ApplicationState.CurrentConfigurationFile = fileName;
+            ApplicationState.IsDirty = false;
+
+            LoggerService.Log(
+                "ConfigurationFileService",
+                "Loaded configuration from " + fileName);
+        }
+
+        //----------------------------------------------------
+        // Load
+        //----------------------------------------------------
+        public ConfigurationFile Load(string fileName)
+        {
+            var config = Read(fileName);
+
+            AcceptLoadedFile(fileName);
+
+            return config;
+        }
+
+
         //----------------------------------------------------
         // Update after Generate
         //----------------------------------------------------
+
         public void UpdateGeneratedAssembly(string assemblyPath)
         {
             if (!HasFile)
                 return;
 
-            var config = Load(CurrentFileName);
+            var config = Read(CurrentFileName);
 
-            if (config.ProjectInfo != null)
+            config.ProjectInfo.LastGeneratedAssembly = assemblyPath;
+
+            bool wasDirty = ApplicationState.IsDirty;
+
+            try
             {
-                config.ProjectInfo.LastGeneratedAssembly = assemblyPath;
-
                 Save(config, CurrentFileName);
             }
+            finally
+            {
+                ApplicationState.IsDirty = wasDirty;
+            }
         }
+
 
         //----------------------------------------------------
         // Current File

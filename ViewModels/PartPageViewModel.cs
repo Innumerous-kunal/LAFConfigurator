@@ -1,4 +1,4 @@
-using LAFConfigurator.Models;
+﻿using LAFConfigurator.Models;
 using LAFConfigurator.Services;
 using LAFConfigurator.State;
 using SolidWorks.Interop.sldworks;
@@ -42,9 +42,6 @@ namespace LAFConfigurator.ViewModels
 
         public string InfeedMechanism =>
             ApplicationState.CurrentConfiguration.InfeedMechanism;
-
-        public string FilterType =>
-            ApplicationState.CurrentConfiguration.FilterType;
 
         public string ControlUnit =>
             ApplicationState.CurrentConfiguration.ControlUnit;
@@ -124,7 +121,6 @@ namespace LAFConfigurator.ViewModels
                     RaisePropertyChanged(nameof(WorkOrder));
                     RaisePropertyChanged(nameof(ProductionDirection));
                     RaisePropertyChanged(nameof(InfeedMechanism));
-                    RaisePropertyChanged(nameof(FilterType));
                     RaisePropertyChanged(nameof(ControlUnit));
                     RaisePropertyChanged(nameof(TankCount));
                 };
@@ -139,7 +135,7 @@ namespace LAFConfigurator.ViewModels
             InitialiseOutputFolder();
         }
 
-        
+
 
         /// <summary>
         /// Fills the size drop-down from vials.json for the selected machine model.

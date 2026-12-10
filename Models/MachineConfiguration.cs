@@ -1,4 +1,4 @@
-using LAFConfigurator.ViewModels;
+﻿using LAFConfigurator.ViewModels;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 
@@ -28,20 +28,21 @@ namespace LAFConfigurator.Models
         }
 
         private string _model = "VLAF";
-        public string Model { get; set; } = "";
-       // {
-         //   get => _model;
-           // set
-            //{
-              //  if (SetField(ref _model, value))
-                //{
-                  //  RaisePropertyChanged(nameof(ChoiceModel0));
-                    //RaisePropertyChanged(nameof(ChoiceModel1));
-                    //RaisePropertyChanged(nameof(ChoiceModel2));
-                    //RaisePropertyChanged(nameof(ChoiceModel3));
-                //}
-            //}
-        //}
+
+        public string Model
+        {
+            get => _model;
+            set
+            {
+                if (SetField(ref _model, value))
+                {
+                    RaisePropertyChanged(nameof(ChoiceModel0));
+                    RaisePropertyChanged(nameof(ChoiceModel1));
+                    RaisePropertyChanged(nameof(ChoiceModel2));
+                    RaisePropertyChanged(nameof(ChoiceModel3));
+                }
+            }
+        }
 
         private string _productionDirection;
         public string ProductionDirection
@@ -64,26 +65,12 @@ namespace LAFConfigurator.Models
             set => SetField(ref _tankCount, value);
         }
 
-        private string _filterType;
-        public string FilterType
-        {
-            get => _filterType;
-            set => SetField(ref _filterType, value);
-        }
-
         private string _transportHeight;
 
         public string TransportHeight
         {
             get => _transportHeight;
-            set
-            {
-                if (SetField(ref _transportHeight, value))
-                {
-                    RaisePropertyChanged(nameof(IsStandardTransportHeight));
-                    RaisePropertyChanged(nameof(IsCustomTransportHeight));
-                }
-            }
+            set => SetField(ref _transportHeight, value);
         }
 
         private string _ceilingHeight;
@@ -108,53 +95,11 @@ namespace LAFConfigurator.Models
             set => SetField(ref _exhaustBlowerFilter, value);
         }
 
-        private string _exhaustFilterMicron;
-        public string ExhaustFilterMicron
-        {
-            get => _exhaustFilterMicron;
-            set => SetField(ref _exhaustFilterMicron, value);
-        }
-
         private string _exhaustValveType;
         public string ExhaustValveType
         {
             get => _exhaustValveType;
             set => SetField(ref _exhaustValveType, value);
-        }
-
-        private string _thirdWashCycle;
-        public string ThirdWashCycle
-        {
-            get => _thirdWashCycle;
-            set => SetField(ref _thirdWashCycle, value);
-        }
-
-        private string _rwFilter;
-        public string RWFilter
-        {
-            get => _rwFilter;
-            set => SetField(ref _rwFilter, value);
-        }
-
-        private string _pwFilter;
-        public string PWFilter
-        {
-            get => _pwFilter;
-            set => SetField(ref _pwFilter, value);
-        }
-
-        private string _wfiFilter;
-        public string WFIFilter
-        {
-            get => _wfiFilter;
-            set => SetField(ref _wfiFilter, value);
-        }
-
-        private string _compressedAirFilter;
-        public string CompressedAirFilter
-        {
-            get => _compressedAirFilter;
-            set => SetField(ref _compressedAirFilter, value);
         }
 
         private string _utilityValveMake;
@@ -171,36 +116,7 @@ namespace LAFConfigurator.Models
             set => SetField(ref _filterHousingMake, value);
         }
 
-        public bool IsStandardTransportHeight
-        {
-            get => TransportHeight == "920";
 
-            set
-            {
-                if (!value)
-                    return;
-
-                TransportHeight = "920";
-
-                RaisePropertyChanged(nameof(IsCustomTransportHeight));
-            }
-        }
-
-        public bool IsCustomTransportHeight
-        {
-            get => TransportHeight != "920";
-
-            set
-            {
-                if (!value)
-                    return;
-
-                if (TransportHeight == "920")
-                    TransportHeight = "";
-
-                RaisePropertyChanged(nameof(IsStandardTransportHeight));
-            }
-        }
 
                 private string _machine = "Laminar Air Flow Cabinet";
         public string Machine
@@ -243,6 +159,12 @@ namespace LAFConfigurator.Models
                 SetField(ref _workingWidth, value);
             }
         }
+        private string _workingWidthUnit = "in";
+        public string WorkingWidthUnit
+        {
+            get => _workingWidthUnit;
+            set => SetField(ref _workingWidthUnit, value);
+        }
 
         private string _workingDepth = "";
         public string WorkingDepth
@@ -252,6 +174,12 @@ namespace LAFConfigurator.Models
             {
                 SetField(ref _workingDepth, value);
             }
+        }
+        private string _workingDepthUnit = "in";
+        public string WorkingDepthUnit
+        {
+            get => _workingDepthUnit;
+            set => SetField(ref _workingDepthUnit, value);
         }
 
         private string _workingHeight = "";
@@ -263,6 +191,12 @@ namespace LAFConfigurator.Models
                 SetField(ref _workingHeight, value);
             }
         }
+        private string _workingHeightUnit = "in";
+        public string WorkingHeightUnit
+        {
+            get => _workingHeightUnit;
+            set => SetField(ref _workingHeightUnit, value);
+        }
 
         private string _workingSurfaceHeight = "";
         public string WorkingSurfaceHeight
@@ -272,6 +206,12 @@ namespace LAFConfigurator.Models
             {
                 SetField(ref _workingSurfaceHeight, value);
             }
+        }
+        private string _workingSurfaceHeightUnit = "in";
+        public string WorkingSurfaceHeightUnit
+        {
+            get => _workingSurfaceHeightUnit;
+            set => SetField(ref _workingSurfaceHeightUnit, value);
         }
 
         private string _preFilterSize = "";
@@ -336,6 +276,12 @@ namespace LAFConfigurator.Models
                 SetField(ref _airflowVolume, value);
             }
         }
+        private string _airflowVolumeUnit = "CFM";
+        public string AirflowVolumeUnit
+        {
+            get => _airflowVolumeUnit;
+            set => SetField(ref _airflowVolumeUnit, value);
+        }
 
         private string _mainBodyMaterial = "Epoxy coated steel";
         public string MainBodyMaterial
@@ -351,7 +297,7 @@ namespace LAFConfigurator.Models
             }
         }
 
-        private string _worktableMaterial = "";
+        private string _worktableMaterial = "SS 304";
         public string WorktableMaterial
         {
             get => _worktableMaterial;
@@ -365,7 +311,7 @@ namespace LAFConfigurator.Models
             }
         }
 
-        private string _sideWallMaterial = "";
+        private string _sideWallMaterial = "SS 304";
         public string SideWallMaterial
         {
             get => _sideWallMaterial;
@@ -591,15 +537,21 @@ namespace LAFConfigurator.Models
         public void Reset()
         {
             Machine = "Laminar Air Flow Cabinet";
+            Model = "VLAF";
             WorkingWidth = "";
+            WorkingWidthUnit = "in";
             WorkingDepth = "";
+            WorkingDepthUnit = "in";
             WorkingHeight = "";
+            WorkingHeightUnit = "in";
             WorkingSurfaceHeight = "";
+            WorkingSurfaceHeightUnit = "in";
             PreFilterSize = "";
             MainFilter = "";
             AirCleanlinessClass = "";
             AirflowVelocity = "";
             AirflowVolume = "";
+            AirflowVolumeUnit = "CFM";
             MainBodyMaterial = "Epoxy coated steel";
             WorktableMaterial = "SS 304";
             SideWallMaterial = "SS 304";
@@ -619,12 +571,6 @@ namespace LAFConfigurator.Models
             ExhaustBlowerFilter = null;
             ExhaustValveType = "";
 
-            ThirdWashCycle = "";
-            RWFilter = "";
-            PWFilter = "";
-            WFIFilter = "";
-            CompressedAirFilter = "";
-
             UtilityValveMake = "";
             FilterHousingMake = "";
         }
@@ -636,14 +582,19 @@ namespace LAFConfigurator.Models
 
             Machine = source.Machine;
             WorkingWidth = source.WorkingWidth;
+            WorkingWidthUnit = source.WorkingWidthUnit;
             WorkingDepth = source.WorkingDepth;
+            WorkingDepthUnit = source.WorkingDepthUnit;
             WorkingHeight = source.WorkingHeight;
+            WorkingHeightUnit = source.WorkingHeightUnit;
             WorkingSurfaceHeight = source.WorkingSurfaceHeight;
+            WorkingSurfaceHeightUnit = source.WorkingSurfaceHeightUnit;
             PreFilterSize = source.PreFilterSize;
             MainFilter = source.MainFilter;
             AirCleanlinessClass = source.AirCleanlinessClass;
             AirflowVelocity = source.AirflowVelocity;
             AirflowVolume = source.AirflowVolume;
+            AirflowVolumeUnit = source.AirflowVolumeUnit;
             MainBodyMaterial = source.MainBodyMaterial;
             WorktableMaterial = source.WorktableMaterial;
             SideWallMaterial = source.SideWallMaterial;
@@ -654,9 +605,6 @@ namespace LAFConfigurator.Models
             ProductionDirection = source.ProductionDirection;
             InfeedMechanism = source.InfeedMechanism;
             TankCount = source.TankCount;
-
-            FilterType = source.FilterType;
-
             TransportHeight = source.TransportHeight;
             CeilingHeight = source.CeilingHeight;
 
@@ -664,13 +612,6 @@ namespace LAFConfigurator.Models
 
             ExhaustBlowerFilter = source.ExhaustBlowerFilter;
             ExhaustValveType = source.ExhaustValveType;
-
-            ThirdWashCycle = source.ThirdWashCycle;
-
-            RWFilter = source.RWFilter;
-            PWFilter = source.PWFilter;
-            WFIFilter = source.WFIFilter;
-            CompressedAirFilter = source.CompressedAirFilter;
 
             UtilityValveMake = source.UtilityValveMake;
             FilterHousingMake = source.FilterHousingMake;

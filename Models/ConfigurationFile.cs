@@ -1,13 +1,13 @@
-﻿using System.Collections.Generic;
-
-namespace LAFConfigurator.Models
+﻿namespace LAFConfigurator.Models
 {
     public class ConfigurationFile
     {
+        public const string CurrentSchemaVersion = "2.0";
+
+        public string SchemaVersion { get; set; }
+
         public ProjectInfo ProjectInfo { get; set; }
 
-        public MachineConfiguration MachineConfiguration { get; set; }
-
-        public List<VialSelectionModel> Vials { get; set; }
+        public LafConfigurationData MachineConfiguration { get; set; }
     }
 }
