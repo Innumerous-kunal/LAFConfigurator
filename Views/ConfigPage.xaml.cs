@@ -249,6 +249,31 @@ namespace LAFConfigurator.Views
             _vm?.UpdateCeilingPreview();
         }
 
+        private bool IsDimensionEditValid(TextBox box, string inserted)
+        {
+            if (box == null || _vm == null || inserted == null) return false;
+            string field = box.ToolTip as string;
+            if (string.IsNullOrEmpty(field)) return false;
+            var unitProperty = _vm.Configuration.GetType().GetProperty(field + "Unit");
+            string unit = unitProperty == null ? null : unitProperty.GetValue(_vm.Configuration) as string;
+            string candidate = box.Text.Remove(box.SelectionStart, box.SelectionLength)
+                .Insert(box.SelectionStart, inserted);
+            return Regex.IsMatch(candidate, unit == "ft+in"
+                ? @"\A[0-9]*(\+[0-9]*)?\z" : @"\A[0-9]*\z");
+        }
+
+        private void Dimension_PreviewTextInput(object sender, TextCompositionEventArgs e)
+        {
+            e.Handled = !IsDimensionEditValid(sender as TextBox, e.Text);
+        }
+
+        private void Dimension_Pasting(object sender, DataObjectPastingEventArgs e)
+        {
+            string text = e.DataObject.GetDataPresent(DataFormats.Text)
+                ? e.DataObject.GetData(DataFormats.Text) as string : null;
+            if (!IsDimensionEditValid(sender as TextBox, text)) e.CancelCommand();
+        }
+
         private void Numeric_PreviewTextInput(object sender, TextCompositionEventArgs e)
         {
             e.Handled = !IsTextNumeric(e.Text);
