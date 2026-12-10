@@ -15,7 +15,7 @@ namespace LAFConfigurator.Services
             _path = Path.GetFullPath(path);
         }
 
-        public string Reserve(bool assembly, int category, int subgroup, string workOrder)
+        public string Reserve(bool assembly, int category, int subgroup, string workOrder, int minimumExistingSerial = 99)
         {
             if (Array.IndexOf(new[] {1,2,3,4,5,11,12,13,14,15}, category) < 0)
                 throw new ArgumentException("Unsupported numbering category.");
@@ -36,7 +36,7 @@ namespace LAFConfigurator.Services
                 }
                 if (sheet.Cell(1,1).GetString() != "Number") throw new InvalidDataException("Invalid number register.");
                 int last = sheet.LastRowUsed().RowNumber();
-                int serial = 99;
+                int serial = Math.Max(99, minimumExistingSerial);
                 for (int row = 2; row <= last; row++)
                 {
                     string number = sheet.Cell(row,1).GetString();
