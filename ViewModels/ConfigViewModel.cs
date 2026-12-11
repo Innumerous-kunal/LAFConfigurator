@@ -199,6 +199,18 @@ namespace LAFConfigurator.ViewModels
         public ICommand BrowseFolderCommand { get; }
 
         private bool _isGenerating;
+        private bool _isTerminating;
+        public bool IsTerminating
+        {
+            get => _isTerminating;
+            private set
+            {
+                if (_isTerminating == value) return;
+                _isTerminating = value;
+                RaisePropertyChanged();
+                CommandManager.InvalidateRequerySuggested();
+            }
+        }
 
         public bool IsGenerating
         {
@@ -239,7 +251,7 @@ namespace LAFConfigurator.ViewModels
 
             TerminateCommand = new RelayCommand(
             _ => Terminate(),
-            _ => IsGenerating);
+            _ => IsGenerating && !IsTerminating);
 
             BrowseFolderCommand = new RelayCommand(
             BrowseFolder,
@@ -315,6 +327,8 @@ namespace LAFConfigurator.ViewModels
             }
             private void Terminate()
                 {
+                    if (!IsGenerating || IsTerminating) return;
+                    IsTerminating = true;
                     LAFConfigurator.Services.Infrastructure.GenerationCancellation.Request();
 
                     LAFConfigurator.Services.Infrastructure.ProgressService.Report(
@@ -577,6 +591,7 @@ namespace LAFConfigurator.ViewModels
             finally
             {
                 IsGenerating = false;
+                IsTerminating = false;
             }
         }
 
