@@ -1385,27 +1385,21 @@ namespace LAFConfigurator.Services
             var sheetView=(View)drawing.GetFirstView();
             for(var v=sheetView==null?null:(View)sheetView.GetNextView();v!=null;v=(View)v.GetNextView()) views.Add(v);
             if(views.Count!=6) throw new IOException("Expected six master drawing views.");
-            // Identify master layout by view positions, not a fixed dependency topology.
-            // The four left views are orthographic; the two right views are isometric.
-            var ordered=views.OrderBy(v=>((double[])v.Position)[0]).ToList();
-            var groups=new Dictionary<string,List<View>> {
-                {"orthographic",ordered.Take(4).ToList()},
-                {"iso-left",new List<View>{ordered[4]}},
-                {"iso-right",new List<View>{ordered[5]}}
-            };
-            var keys=new[]{"orthographic","iso-left","iso-right"};
+            var byName=views.ToDictionary(v=>v.Name,StringComparer.OrdinalIgnoreCase);
+            var front=byName["Drawing View1"];var side=byName["Drawing View2"];
+            var upper=byName["Drawing View3"];var lower=byName["Drawing View4"];
+            var isoLeft=byName["Drawing View6"];var isoRight=byName["Drawing View5"];
+            var original=views.ToDictionary(v=>v.Name,v=>(double[])v.Position);
+            var originalUse=views.ToDictionary(v=>v.Name,v=>v.UseSheetScale);
+            var originalScale=views.ToDictionary(v=>v.Name,v=>v.ScaleDecimal);
+            var annotations=new List<Tuple<View,Annotation,double[]>>();
             foreach(var v in views)
-            {
-                var parent=v.GetBaseView() as View;
-                var p=(double[])v.Position;
-                LoggerService.Log("SolidWorksGenerationService","Layout view "+v.Name+" base="+(parent==null?"none":parent.Name)+" position="+p[0]+","+p[1]);
-            }
-            // Preserve the original first-angle arrangement by identifying front,
-            // side and the two vertically aligned views from their original centers.
-            var orth=groups["orthographic"];
-            var side=orth.OrderByDescending(v=>((double[])v.Position)[0]).First();
-            var vertical=orth.Where(v=>v!=side).OrderBy(v=>((double[])v.Position)[1]).ToArray();
-            var lower=vertical[0];var front=vertical[1];var upper=vertical[2];
+                for(var a=v.GetFirstAnnotation3() as Annotation;a!=null;a=a.GetNext3() as Annotation)
+                {
+                    if(a.GetType()!=(int)swAnnotationType_e.swDisplayDimension && a.GetType()!=(int)swAnnotationType_e.swNote) continue;
+                    var p=a.GetPosition() as double[];
+                    if(p!=null && p.Length>=2) annotations.Add(Tuple.Create(v,a,p));
+                }
             // Measure the live BOM table using its annotation anchor and row/column sizes.
             // Protect the upper-right rectangle even if the table grows.
             double[] bom=null;
@@ -1433,62 +1427,87 @@ namespace LAFConfigurator.Services
                 }
             }
             if(bom==null) throw new IOException("BOM table not found; layout not approved.");
-            // Title/revision block extents from the supplied A2 master PDF.
+            // Use the measured table width and height, not a fixed right-hand strip.
             var title=new[]{width*0.65,0.0,width,height*0.15};
-            double split=width*0.46;
-            double isoBottom=title[3]+gap,isoTop=bom[1]-gap;
-            var zones=new[]{
-                new[]{width*0.025,height*0.025,Math.Min(split,bom[0]-gap),height*0.975},
-                new[]{split+gap,isoBottom,width*0.72-gap,isoTop},
-                new[]{width*0.72+gap,isoBottom,width*0.975,isoTop}
-            };
-            // Start above master scale, then reduce until actual rebuilt geometry fits.
             var props=sheet.GetProperties() as double[];
             if(props==null||props.Length<4||props[2]<=0||props[3]<=0) throw new IOException("Sheet scale unavailable.");
-            double scale=props[2]/props[3]*1.25;
-            for(int attempt=0;attempt<24;attempt++,scale*=0.90)
+            double oldScale=props[2]/props[3];
+            var sizes=views.ToDictionary(v=>v.Name,v=> {
+                var q=LafBounds(new[]{v});return new[]{(q[2]-q[0])/v.ScaleDecimal,(q[3]-q[1])/v.ScaleDecimal};
+            });
+            double margin=0.012, spacing=0.012;
+            double leftW=Math.Max(sizes[front.Name][0],Math.Max(sizes[upper.Name][0],sizes[lower.Name][0]));
+            double midH=Math.Max(sizes[front.Name][1],sizes[side.Name][1]);
+            double orthW=leftW+sizes[side.Name][0],orthH=midH+sizes[upper.Name][1]+sizes[lower.Name][1];
+            double isoW=sizes[isoLeft.Name][0]+sizes[isoRight.Name][0];
+            double isoH=Math.Max(sizes[isoLeft.Name][1],sizes[isoRight.Name][1]);
+            double maxScale=Math.Min((width-2*margin-3*spacing)/(orthW+isoW),
+                Math.Min((height-2*margin-2*spacing)/orthH,
+                (bom[1]-title[3]-2*margin)/isoH));
+            maxScale=Math.Min(maxScale,(bom[0]-margin-spacing)/orthW);
+            double denominator=new[]{10.0,12.5,15,16,20,25,30,32,40,50,60,80,100}
+                .FirstOrDefault(d=>1/d<=maxScale);
+            if(denominator==0) throw new IOException("No practical drawing scale fits.");
+            double scale=1/denominator;
+            LoggerService.Log("SolidWorksGenerationService","Calculated maximum scale="+maxScale+"; selected 1:"+denominator);
+            try
             {
-                if(!sheet.SetScale(scale,1.0,false,false)) throw new IOException("Cannot set sheet scale.");
+                if(!sheet.SetScale(1,denominator,true,false)) throw new IOException("Cannot set sheet scale.");
                 foreach(var v in views) v.UseSheetScale=1;
                 if(!model.ForceRebuild3(false)) throw new IOException("Layout rebuild failed.");
-                // Repack the orthographic views at the new scale, keeping front,
-                // upper and lower centers on one vertical axis and side on front axis.
-                var z0=zones[0];
-                var fb=LafBounds(new[]{front});var sb=LafBounds(new[]{side});
-                var ub=LafBounds(new[]{upper});var lb=LafBounds(new[]{lower});
-                double fw=fb[2]-fb[0],fh=fb[3]-fb[1],sw=sb[2]-sb[0],sh=sb[3]-sb[1];
-                double uw=ub[2]-ub[0],uh=ub[3]-ub[1],lw=lb[2]-lb[0],lh=lb[3]-lb[1];
-                double leftWidth=Math.Max(fw,Math.Max(uw,lw)),middleHeight=Math.Max(fh,sh);
-                double totalW=leftWidth+gap+sw,totalH=lh+uh+middleHeight+2*gap;
-                if(totalW>z0[2]-z0[0]||totalH>z0[3]-z0[1]) continue;
-                double x=z0[0]+(z0[2]-z0[0]-totalW)/2+leftWidth/2;
-                double y=z0[1]+(z0[3]-z0[1]-totalH)/2+lh+gap+middleHeight/2;
+                double x=margin+leftW*scale/2;
+                double y=(height-orthH*scale-2*spacing)/2+sizes[lower.Name][1]*scale+spacing+midH*scale/2;
                 MoveLafView(front,x,y);
-                MoveLafView(side,x+leftWidth/2+gap+sw/2,y);
-                MoveLafView(lower,x,y-middleHeight/2-gap-lh/2);
-                MoveLafView(upper,x,y+middleHeight/2+gap+uh/2);
-                for(int k=1;k<keys.Length;k++)
-                {
-                    var z=zones[k];
-                    MoveLafView(groups[keys[k]][0],(z[0]+z[2])/2,(z[1]+z[3])/2);
-                }
+                MoveLafView(side,x+leftW*scale/2+spacing+sizes[side.Name][0]*scale/2,y);
+                MoveLafView(lower,x,y-midH*scale/2-spacing-sizes[lower.Name][1]*scale/2);
+                MoveLafView(upper,x,y+midH*scale/2+spacing+sizes[upper.Name][1]*scale/2);
+                double start=margin+orthW*scale+2*spacing;
+                double iy=(bom[1]+title[3])/2;
+                MoveLafView(isoLeft,start+sizes[isoLeft.Name][0]*scale/2,iy);
+                MoveLafView(isoRight,start+sizes[isoLeft.Name][0]*scale+spacing+sizes[isoRight.Name][0]*scale/2,iy);
                 if(!model.ForceRebuild3(false)) throw new IOException("Position rebuild failed.");
-                bool fits=true;
-                for(int k=0;k<keys.Length;k++)
+                foreach(var item in annotations)
                 {
-                    var b=LafBounds(groups[keys[k]]);var z=zones[k];
-                    if(b[0]<z[0]||b[1]<z[1]||b[2]>z[2]||b[3]>z[3]||LafOverlap(b,bom,gap)||LafOverlap(b,title,gap)) fits=false;
+                    var p=(double[])item.Item1.Position;var o=original[item.Item1.Name];var q=item.Item3;
+                    double ratio=scale/originalScale[item.Item1.Name];
+                    double ax=p[0]+(q[0]-o[0])*ratio,ay=p[1]+(q[1]-o[1])*ratio;
+                    if(!item.Item2.SetPosition2(ax,ay,0)) throw new IOException("Annotation reposition rejected: "+item.Item1.Name);
                 }
-                for(int a=0;a<views.Count;a++)
-                    for(int b=a+1;b<views.Count;b++)
-                        if(LafOverlap(LafBounds(new[]{views[a]}),LafBounds(new[]{views[b]}),gap)) fits=false;
-                if(fits)
+                if(!model.ForceRebuild3(false)) throw new IOException("Annotation rebuild failed.");
+                foreach(var v in views)
                 {
-                    LoggerService.Log("SolidWorksGenerationService","Zone layout fits at scale "+scale.ToString("R",System.Globalization.CultureInfo.InvariantCulture));
-                    return;
+                    var q=LafBounds(new[]{v});
+                    if(q[0]<gap||q[1]<gap||q[2]>width-gap||q[3]>height-gap||LafOverlap(q,bom,gap)||LafOverlap(q,title,gap))
+                        throw new IOException("View outside safe area: "+v.Name);
                 }
+                for(int k=0;k<views.Count;k++)
+                    for(int l=k+1;l<views.Count;l++)
+                        if(LafOverlap(LafBounds(new[]{views[k]}),LafBounds(new[]{views[l]}),gap))
+                            throw new IOException("View overlap: "+views[k].Name+" / "+views[l].Name);
+                foreach(var item in annotations)
+                {
+                    var p=item.Item2.GetPosition() as double[];
+                    if(p==null||p.Length<2||p[0]<gap||p[1]<gap||p[0]>width-gap||p[1]>height-gap||
+                        LafOverlap(new[]{p[0],p[1],p[0],p[1]},bom,gap)||LafOverlap(new[]{p[0],p[1],p[0],p[1]},title,gap))
+                        throw new IOException("Annotation outside safe area: "+item.Item1.Name);
+                }
+                LoggerService.Log("SolidWorksGenerationService","Layout validated at 1:"+denominator+"; annotations="+annotations.Count);
             }
-            throw new IOException("Drawing zones cannot accommodate views; manual review required.");
+            catch
+            {
+                // Restore the pre-layout state rather than retaining a failed transform.
+                sheet.SetScale(props[2],props[3],true,false);
+                foreach(var v in views)
+                {
+                    v.UseSheetScale=originalUse[v.Name];
+                    if(originalUse[v.Name]!=1) v.ScaleDecimal=originalScale[v.Name];
+                    v.Position=original[v.Name];
+                }
+                model.ForceRebuild3(false);
+                foreach(var item in annotations) item.Item2.SetPosition2(item.Item3[0],item.Item3[1],0);
+                model.ForceRebuild3(false);
+                throw;
+            }
         }
 
         public bool PrepareLafDrawing(string drawingPath, string assemblyPath, string workOrder, string number, string customer)
