@@ -184,7 +184,7 @@ namespace LAFConfigurator.Views
                 c.AirflowVolume = (cfm * factor).ToString("0.######", System.Globalization.CultureInfo.InvariantCulture);
                 EngineeringStatus.Text = "Filter area: " + available.ToString("0.00") + " / " +
                     required.ToString("0.00") + " ft² (available / required)" +
-                    (available < required ? " — Increase width or depth" : " — Sufficient");
+                    (available < required ? " — WARNING: Insufficient filter area; generation allowed. Increase width or depth." : " — Sufficient");
                 if (available < required && w / 304.8 > 2.0 / 12.0)
                 {
                     double minimumDepthIn = (w / 25.4) * (h / 25.4) /
