@@ -3004,6 +3004,8 @@ namespace LAFConfigurator.Services
                         floor = Math.Max(floor, int.Parse(number.Substring(5), System.Globalization.CultureInfo.InvariantCulture));
                 var rename = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
                 var finalNumbers = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+                string catalogFilterNumber = null;
+                string catalogFilterPath = null;
                 foreach (var part in manufactured.OrderBy(p => p.Value).ThenBy(p => p.Key))
                 {
                     GenerationCancellation.ThrowIfCancelled("reserving part numbers");
@@ -3023,7 +3025,17 @@ namespace LAFConfigurator.Services
                         LoggerService.Log("GenerationService", "Filter dimensions unchanged within 1 mm; retaining master number " + part.Value);
                         continue;
                     }
-                    string number = register.Reserve(false, filter ? 12 : 1, 4, wo, filter ? 99 : floor);
+                    string number = filter ? register.FindFilter(updatedFilterDimensions) : null;
+                    bool reusedFilter = number != null;
+                    if (!reusedFilter)
+                        number = register.Reserve(false, filter ? 12 : 1, 4, wo, filter ? 99 : floor);
+                    if (filter)
+                    {
+                        catalogFilterNumber = number;
+                        catalogFilterPath = Path.Combine(finalCad, number + Path.GetExtension(part.Key));
+                        if (reusedFilter)
+                            LoggerService.Log("GenerationService", "Reusing filter number " + number + " from catalog; keeping isolated CAD copy.");
+                    }
                     rename.Add(part.Key, number);
                     finalNumbers.Add(Path.Combine(finalCad, number + Path.GetExtension(part.Key)), number);
                     LoggerService.Log("GenerationService", "Renumber: " + part.Key + " -> " + number);
@@ -3043,6 +3055,15 @@ namespace LAFConfigurator.Services
                 GenerationCancellation.ThrowIfCancelled("before final CAD save");
                 _solidWorksService.SaveLafDocuments(finalTop,finalCad,finalNumbers);
                 _solidWorksService.AuditLafDependencies(finalTop,finalCad);
+                if (catalogFilterNumber != null)
+                {
+                    var savedFilterDimensions = _solidWorksService.ReadLafFilterDimensions(catalogFilterNumber);
+                    if (savedFilterDimensions != null && updatedFilterDimensions != null &&
+                        savedFilterDimensions.Zip(updatedFilterDimensions, (x,y) => Math.Abs(x-y) <= 0.01).All(match => match))
+                        register.RecordFilter(catalogFilterNumber, savedFilterDimensions, catalogFilterPath);
+                    else
+                        LoggerService.Log("GenerationService", "WARNING: Final filter dimensions could not be verified; catalog not updated.");
+                }
                 top = finalTop;
                 new ConfigurationExporter().Export(cfg,reports,"NumberedCadDemo_OptionsUnapplied",context.AssemblyNumber,System.Environment.UserName);
                 LoggerService.Log("GenerationService","Numbered CAD saved: " + top);
