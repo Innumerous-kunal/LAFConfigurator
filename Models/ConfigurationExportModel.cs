@@ -17,6 +17,8 @@ namespace LAFConfigurator.Models
 
         public string AssemblyNumber { get; set; }
 
+        public ProjectInfo ProjectInfo { get; set; }
+
         public LafConfigurationData MachineConfiguration { get; set; }
     }
 }
