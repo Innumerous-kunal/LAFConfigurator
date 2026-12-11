@@ -1445,11 +1445,13 @@ namespace LAFConfigurator.Services
                 Math.Min((height-2*margin-2*spacing)/orthH,
                 (bom[1]-title[3]-2*margin)/isoH));
             maxScale=Math.Min(maxScale,(bom[0]-margin-spacing)/orthW);
-            double denominator=new[]{10.0,12.5,15,16,20,25,30,32,40,50,60,80,100}
-                .FirstOrDefault(d=>1/d<=maxScale);
-            if(denominator==0) throw new IOException("No practical drawing scale fits.");
+            var candidates=new[]{20.0,25,30,32,40,50,60,80,100}
+                .Where(d=>1/d<=maxScale).ToArray();
+            if(candidates.Length==0) throw new IOException("No practical drawing scale fits.");
+            foreach(double denominator in candidates)
+            {
             double scale=1/denominator;
-            LoggerService.Log("SolidWorksGenerationService","Calculated maximum scale="+maxScale+"; selected 1:"+denominator);
+            LoggerService.Log("SolidWorksGenerationService","Calculated maximum scale="+maxScale+"; trying 1:"+denominator);
             try
             {
                 if(!sheet.SetScale(1,denominator,true,false)) throw new IOException("Cannot set sheet scale.");
@@ -1492,9 +1494,11 @@ namespace LAFConfigurator.Services
                         throw new IOException("Annotation outside safe area: "+item.Item1.Name);
                 }
                 LoggerService.Log("SolidWorksGenerationService","Layout validated at 1:"+denominator+"; annotations="+annotations.Count);
+                return;
             }
-            catch
+            catch(Exception ex)
             {
+                LoggerService.Warning("SolidWorksGenerationService","Layout rejected at 1:"+denominator+": "+ex.Message);
                 // Restore the pre-layout state rather than retaining a failed transform.
                 sheet.SetScale(props[2],props[3],true,false);
                 foreach(var v in views)
@@ -1506,8 +1510,9 @@ namespace LAFConfigurator.Services
                 model.ForceRebuild3(false);
                 foreach(var item in annotations) item.Item2.SetPosition2(item.Item3[0],item.Item3[1],0);
                 model.ForceRebuild3(false);
-                throw;
             }
+            }
+            throw new IOException("No candidate scale passed drawing layout validation.");
         }
 
         public bool PrepareLafDrawing(string drawingPath, string assemblyPath, string workOrder, string number, string customer)
