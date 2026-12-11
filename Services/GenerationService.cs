@@ -2964,6 +2964,7 @@ namespace LAFConfigurator.Services
                 _solidWorksService.VerifyAndRebuildLafCopy(top,cad);
                 _solidWorksService.AuditLafDependencies(top,cad);
                 GenerationCancellation.ThrowIfCancelled("before primary equations");
+                var originalFilterDimensions = _solidWorksService.ReadLafFilterDimensions();
                 string iso = cfg.AirCleanlinessClass.Split(' ')[1];
                 var primary = new Dictionary<string,double>(StringComparer.OrdinalIgnoreCase)
                 {
@@ -2993,6 +2994,7 @@ namespace LAFConfigurator.Services
                 _solidWorksService.AuditLafDependencies(top,cad);
                 GenerationCancellation.ThrowIfCancelled("after rebuild");
                 var manufactured = _solidWorksService.ReadLafManufacturedParts();
+                var updatedFilterDimensions = _solidWorksService.ReadLafFilterDimensions();
                 var register = new LafNumberRegister(settings.NumberingRegisterExcel);
                 int floor = 113; // Existing VLAF master BOM occupies 10104101–10104113.
                 foreach (var number in manufactured.Values)
@@ -3005,6 +3007,13 @@ namespace LAFConfigurator.Services
                     GenerationCancellation.ThrowIfCancelled("reserving part numbers");
                     // Master HEPA has a manufactured number, but is a custom bought-out filter.
                     bool filter = part.Value == "10104113";
+                    bool unchangedFilter = filter && originalFilterDimensions != null && updatedFilterDimensions != null &&
+                        originalFilterDimensions.Zip(updatedFilterDimensions, (oldValue, newValue) => Math.Abs(oldValue-newValue) <= 1.0).All(match => match);
+                    if (unchangedFilter)
+                    {
+                        LoggerService.Log("GenerationService", "Filter dimensions unchanged within 1 mm; retaining master number " + part.Value);
+                        continue;
+                    }
                     string number = register.Reserve(false, filter ? 12 : 1, 4, wo, filter ? 99 : floor);
                     rename.Add(part.Key, number);
                     finalNumbers.Add(Path.Combine(finalCad, number + Path.GetExtension(part.Key)), number);
