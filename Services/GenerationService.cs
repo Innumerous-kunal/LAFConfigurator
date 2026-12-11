@@ -2941,6 +2941,10 @@ namespace LAFConfigurator.Services
                 var engineering = LafEngineeringService.Calculate(cfg);
                 if (engineering.AirflowCfm < 200 || engineering.AirflowCfm > 2000)
                     throw new InvalidOperationException("Calculated airflow must be 200–2000 CFM.");
+                if (!engineering.FilterSufficient)
+                    LoggerService.Warning("GenerationService", "Insufficient filter area; generation allowed. Available / required (ft²): " +
+                        engineering.AvailableFilterArea.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " / " +
+                        engineering.RequiredFilterArea.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
                 LoggerService.Warning("GenerationService", "NUMBERED CAD DEMO: material and component options are not applied.");
                 GenerationCancellation.ThrowIfCancelled("before number reservation");
                 GenerateAssemblyNumber(context);
