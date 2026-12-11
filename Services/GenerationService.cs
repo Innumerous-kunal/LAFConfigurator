@@ -3071,7 +3071,12 @@ namespace LAFConfigurator.Services
                 top = finalTop;
                 GenerationCancellation.ThrowIfCancelled("before drawing preparation");
                 ProgressService.Report(95,"Preparing numbered drawing");
-                bool drawingReady = _solidWorksService.PrepareLafDrawing(finalDrawing, finalTop, wo, context.AssemblyNumber, cfg.CustomerName);
+                double scaleDenominator = 10.0 + (20.0 / 3.0) * (
+                    Math.Max(0, Math.Min(1, (engineering.WidthMm / 25.4 - 12) / 84)) +
+                    Math.Max(0, Math.Min(1, (engineering.DepthMm / 25.4 - 12) / 48)) +
+                    Math.Max(0, Math.Min(1, (engineering.HeightMm / 25.4 - 12) / 48)));
+                scaleDenominator = Math.Round(scaleDenominator, 2, MidpointRounding.AwayFromZero);
+                bool drawingReady = _solidWorksService.PrepareLafDrawing(finalDrawing, finalTop, wo, context.AssemblyNumber, cfg.CustomerName, scaleDenominator);
                 new ConfigurationExporter().Export(cfg,reports,"NumberedCadDemo_OptionsUnapplied",context.AssemblyNumber,System.Environment.UserName);
                 LoggerService.Log("GenerationService","Numbered CAD saved: " + top);
                 ProgressService.Report(100,"Numbered CAD saved; review SolidWorks");
