@@ -48,6 +48,17 @@ namespace LAFConfigurator.Services
                 GenerationMode = generationMode,
                 AssemblyNumber = assemblyNumber,
 
+                ProjectInfo = new ProjectInfo
+                {
+                    Version = ConfigurationFile.CurrentSchemaVersion,
+                    SavedBy = generatedBy,
+                    SavedDate = now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    SavedTime = now.ToString("HH:mm:ss", CultureInfo.InvariantCulture),
+                    WorkOrder = config.WorkOrderNumber,
+                    Machine = config.Machine,
+                    LastGeneratedAssembly = assemblyNumber
+                },
+
                 MachineConfiguration =
                     ConfigurationMapper.ToData(config)
             };
