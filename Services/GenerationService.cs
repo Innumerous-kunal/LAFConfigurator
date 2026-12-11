@@ -3093,7 +3093,7 @@ namespace LAFConfigurator.Services
             {
                 if (reports != null)
                 {
-                    try { File.Copy(LoggerService.CurrentLogFile,Path.Combine(reports,"Generation.log"),false); }
+                    try { File.Copy(LoggerService.CurrentLogFile,Path.Combine(reports, "Generation report- " + context.Configuration.WorkOrderNumber + ".log"),false); }
                     catch (Exception ex) { LoggerService.Warning("GenerationService","Could not copy run log: " + ex.Message); }
                 }
             }
