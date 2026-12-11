@@ -1360,6 +1360,10 @@ namespace LAFConfigurator.Services
             sheet.GetSize(ref width, ref height);
             if (width <= 0 || height <= 0) throw new IOException("Invalid drawing sheet size.");
             double left=width*0.06, right=width*0.94, bottom=height*0.25, top=height*0.94;
+            // Reserve the entire right-hand strip for the anchored upper-right BOM.
+            // Conservative demo fallback until actual table extents are validated.
+            right = Math.Min(right, width*0.60);
+            LoggerService.Log("SolidWorksGenerationService","Drawing layout reserves rightmost 40% for BOM; table anchor is not modified.");
             var views = new List<View>();
             var first = (View)drawing.GetFirstView();
             for (var view = first == null ? null : (View)first.GetNextView(); view != null; view = (View)view.GetNextView())
@@ -1392,7 +1396,7 @@ namespace LAFConfigurator.Services
                     if(properties==null || properties.Length<4 || properties[2]<=0 || properties[3]<=0)
                         throw new IOException("Cannot read drawing sheet scale.");
                     double scale=properties[2]/properties[3]*Math.Min(0.9,factor*0.95);
-                    if (!sheet.SetScale(scale,1.0,true,true)) throw new IOException("Cannot set drawing sheet scale.");
+                    if (!sheet.SetScale(scale,1.0,false,false)) throw new IOException("Cannot set drawing sheet scale.");
                     foreach(var view in views)
                         if (view.GetBaseView()==null) view.UseSheetScale=1;
                     model.ForceRebuild3(false);
