@@ -2223,6 +2223,27 @@ namespace LAFConfigurator.Services
             _swApp.CloseAllDocuments(true);
         }
 
+        // Filter identity is defined by its three physical dimensions, not its filename.
+        // GetPartBox is approximate; use only for the explicitly approved filter tolerance.
+        public double[] ReadLafFilterDimensions()
+        {
+            foreach (object item in (object[])ActiveAssembly.GetComponents(false))
+            {
+                var component = (Component2)item;
+                if (component.IsSuppressed()) continue;
+                var doc = component.GetModelDoc2() as ModelDoc2;
+                if (doc == null || !string.Equals(Path.GetFileNameWithoutExtension(doc.GetPathName()), "MainFilter", StringComparison.OrdinalIgnoreCase)) continue;
+                var part = doc as PartDoc;
+                if (part == null) return null;
+                var box = part.GetPartBox(true) as double[];
+                if (box == null || box.Length != 6) return null;
+                var dimensions = new[] { Math.Abs(box[3]-box[0])*1000, Math.Abs(box[4]-box[1])*1000, Math.Abs(box[5]-box[2])*1000 };
+                if (dimensions.Any(d => double.IsNaN(d) || double.IsInfinity(d) || d <= 0)) return null;
+                return dimensions;
+            }
+            return null;
+        }
+
         public Dictionary<string,string> ReadLafManufacturedParts()
         {
             var result = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
