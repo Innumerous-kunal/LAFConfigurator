@@ -2965,6 +2965,7 @@ namespace LAFConfigurator.Services
                 _solidWorksService.AuditLafDependencies(top,cad);
                 GenerationCancellation.ThrowIfCancelled("before primary equations");
                 var originalFilterDimensions = _solidWorksService.ReadLafFilterDimensions();
+                var originalGeometry = _solidWorksService.CaptureLafGeometrySignatures();
                 string iso = cfg.AirCleanlinessClass.Split(' ')[1];
                 var primary = new Dictionary<string,double>(StringComparer.OrdinalIgnoreCase)
                 {
@@ -2995,6 +2996,7 @@ namespace LAFConfigurator.Services
                 GenerationCancellation.ThrowIfCancelled("after rebuild");
                 var manufactured = _solidWorksService.ReadLafManufacturedParts();
                 var updatedFilterDimensions = _solidWorksService.ReadLafFilterDimensions();
+                var updatedGeometry = _solidWorksService.CaptureLafGeometrySignatures();
                 var register = new LafNumberRegister(settings.NumberingRegisterExcel);
                 int floor = 113; // Existing VLAF master BOM occupies 10104101–10104113.
                 foreach (var number in manufactured.Values)
@@ -3007,6 +3009,13 @@ namespace LAFConfigurator.Services
                     GenerationCancellation.ThrowIfCancelled("reserving part numbers");
                     // Master HEPA has a manufactured number, but is a custom bought-out filter.
                     bool filter = part.Value == "10104113";
+                    string before, after;
+                    bool measured = originalGeometry.TryGetValue(part.Key, out before) && updatedGeometry.TryGetValue(part.Key, out after);
+                    if (measured)
+                        LoggerService.Log("GenerationService", "Bounding-box comparison: " + part.Key + " -> " +
+                            (originalGeometry[part.Key] == updatedGeometry[part.Key] ? "same bounds; identity unproven" : "changed bounds"));
+                    else
+                        LoggerService.Warning("GenerationService", "Geometry comparison unavailable: " + part.Key);
                     bool unchangedFilter = filter && originalFilterDimensions != null && updatedFilterDimensions != null &&
                         originalFilterDimensions.Zip(updatedFilterDimensions, (oldValue, newValue) => Math.Abs(oldValue-newValue) <= 1.0).All(match => match);
                     if (unchangedFilter)
