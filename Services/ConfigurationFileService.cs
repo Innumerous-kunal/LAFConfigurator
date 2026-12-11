@@ -113,6 +113,31 @@ namespace LAFConfigurator.Services
             try
             {
                 config = JsonConvert.DeserializeObject<ConfigurationFile>(json);
+                if (config != null && config.ProjectInfo == null &&
+                    config.SchemaVersion == ConfigurationFile.CurrentSchemaVersion &&
+                    config.MachineConfiguration != null)
+                {
+                    var exported = JsonConvert.DeserializeObject<ConfigurationExportModel>(json);
+                    DateTime generated;
+                    if (exported != null &&
+                        !string.IsNullOrWhiteSpace(exported.GenerationMode) &&
+                        !string.IsNullOrWhiteSpace(exported.AssemblyNumber) &&
+                        DateTime.TryParseExact(exported.GeneratedAtLocal, "yyyy-MM-dd HH:mm:ss",
+                            System.Globalization.CultureInfo.InvariantCulture,
+                            System.Globalization.DateTimeStyles.None, out generated))
+                    {
+                        config.ProjectInfo = new ProjectInfo
+                        {
+                            Version = config.SchemaVersion,
+                            SavedBy = exported.GeneratedBy,
+                            SavedDate = generated.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                            SavedTime = generated.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture),
+                            WorkOrder = config.MachineConfiguration.WorkOrderNumber,
+                            Machine = config.MachineConfiguration.Machine,
+                            LastGeneratedAssembly = exported.AssemblyNumber
+                        };
+                    }
+                }
             }
             catch (JsonException ex)
             {
