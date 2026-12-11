@@ -1374,7 +1374,7 @@ namespace LAFConfigurator.Services
             view.Position=new[]{p[0]+x-(b[0]+b[2])/2,p[1]+y-(b[1]+b[3])/2};
         }
 
-        private void FitLafDrawingViews(DrawingDoc drawing, ModelDoc2 model)
+        private void FitLafDrawingViews(DrawingDoc drawing, ModelDoc2 model, double denominator)
         {
             var sheet=(Sheet)drawing.GetCurrentSheet();
             double width=0,height=0;
@@ -1431,34 +1431,9 @@ namespace LAFConfigurator.Services
             var title=new[]{width*0.65,0.0,width,height*0.15};
             var props=sheet.GetProperties() as double[];
             if(props==null||props.Length<4||props[2]<=0||props[3]<=0) throw new IOException("Sheet scale unavailable.");
-            double oldScale=props[2]/props[3];
-            var sizes=views.ToDictionary(v=>v.Name,v=> {
-                var q=LafBounds(new[]{v});return new[]{(q[2]-q[0])/v.ScaleDecimal,(q[3]-q[1])/v.ScaleDecimal};
-            });
             double margin=0.012, spacing=0.012;
-            double leftW=Math.Max(sizes[front.Name][0],Math.Max(sizes[upper.Name][0],sizes[lower.Name][0]));
-            double midH=Math.Max(sizes[front.Name][1],sizes[side.Name][1]);
-            double orthW=leftW+sizes[side.Name][0],orthH=midH+sizes[upper.Name][1]+sizes[lower.Name][1];
-            double isoW=sizes[isoLeft.Name][0]+sizes[isoRight.Name][0];
-            double isoH=Math.Max(sizes[isoLeft.Name][1],sizes[isoRight.Name][1]);
-            double maxScale=Math.Min((width-2*margin-3*spacing)/(orthW+isoW),
-                Math.Min((height-2*margin-2*spacing)/orthH,
-                (bom[1]-title[3]-2*margin)/isoH));
-            maxScale=Math.Min(maxScale,(bom[0]-margin-spacing)/orthW);
-            if(double.IsNaN(maxScale)||double.IsInfinity(maxScale)||maxScale<=0)
-                throw new IOException("Invalid calculated drawing scale.");
-            foreach(var v in views)
-                LoggerService.Log("SolidWorksGenerationService","Measured view "+v.Name+" unscaled width="+sizes[v.Name][0]+" height="+sizes[v.Name][1]+" original scale="+originalScale[v.Name]);
-            // Continuous scale derived from the actual six view extents.
-            // Round denominator upwards to a tenth, never impose the master scale.
-            double firstDenominator=Math.Max(0.1,Math.Ceiling(10/maxScale)/10);
-            for(int attempt=0;attempt<12;attempt++)
-            {
-            double denominator=Math.Ceiling(firstDenominator*Math.Pow(1.12,attempt)*10)/10;
             double scale=1/denominator;
-            LoggerService.Log("SolidWorksGenerationService","Calculated maximum scale="+maxScale+"; trying 1:"+denominator);
-            try
-            {
+            LoggerService.Log("SolidWorksGenerationService","Linear working area scale 1:"+denominator);
                 if(!sheet.SetScale(1,denominator,true,false)) throw new IOException("Cannot set sheet scale.");
                 foreach(var v in views) v.UseSheetScale=1;
                 if(!model.ForceRebuild3(false)) throw new IOException("Layout rebuild failed.");
@@ -1498,42 +1473,23 @@ namespace LAFConfigurator.Services
                 {
                     var q=LafBounds(new[]{v});
                     if(q[0]<gap||q[1]<gap||q[2]>width-gap||q[3]>height-gap||LafOverlap(q,bom,gap)||LafOverlap(q,title,gap))
-                        throw new IOException("View outside safe area: "+v.Name);
+                        LoggerService.Warning("SolidWorksGenerationService","View outside safe area: "+v.Name);
                 }
                 for(int k=0;k<views.Count;k++)
                     for(int l=k+1;l<views.Count;l++)
                         if(LafOverlap(LafBounds(new[]{views[k]}),LafBounds(new[]{views[l]}),gap))
-                            throw new IOException("View overlap: "+views[k].Name+" / "+views[l].Name);
+                            LoggerService.Warning("SolidWorksGenerationService","View overlap: "+views[k].Name+" / "+views[l].Name);
                 foreach(var item in annotations)
                 {
                     var p=item.Item2.GetPosition() as double[];
                     if(p==null||p.Length<2||p[0]<gap||p[1]<gap||p[0]>width-gap||p[1]>height-gap||
                         LafOverlap(new[]{p[0],p[1],p[0],p[1]},bom,gap)||LafOverlap(new[]{p[0],p[1],p[0],p[1]},title,gap))
-                        throw new IOException("Annotation outside safe area: "+item.Item1.Name);
+                        LoggerService.Warning("SolidWorksGenerationService","Annotation outside safe area: "+item.Item1.Name);
                 }
-                LoggerService.Log("SolidWorksGenerationService","Layout validated at 1:"+denominator+"; annotations="+annotations.Count);
-                return;
-            }
-            catch(Exception ex)
-            {
-                LoggerService.Warning("SolidWorksGenerationService","Layout rejected at 1:"+denominator+": "+ex.Message);
-                // Restore the pre-layout state rather than retaining a failed transform.
-                sheet.SetScale(props[2],props[3],true,false);
-                foreach(var v in views)
-                {
-                    v.UseSheetScale=originalUse[v.Name];
-                    if(originalUse[v.Name]!=1) v.ScaleDecimal=originalScale[v.Name];
-                    v.Position=original[v.Name];
-                }
-                model.ForceRebuild3(false);
-                foreach(var item in annotations) item.Item2.SetPosition2(item.Item3[0],item.Item3[1],0);
-                model.ForceRebuild3(false);
-            }
-            }
-            throw new IOException("No candidate scale passed drawing layout validation.");
+                LoggerService.Log("SolidWorksGenerationService","Layout checks completed at 1:"+denominator+"; annotations="+annotations.Count);
         }
 
-        public bool PrepareLafDrawing(string drawingPath, string assemblyPath, string workOrder, string number, string customer)
+        public bool PrepareLafDrawing(string drawingPath, string assemblyPath, string workOrder, string number, string customer, double denominator)
         {
             try
             {
@@ -1572,7 +1528,7 @@ namespace LAFConfigurator.Services
                 foreach (object sheet in sheets)
                 {
                     if (!drawing.ActivateSheet(Convert.ToString(sheet))) throw new IOException("Cannot activate drawing sheet.");
-                    FitLafDrawingViews(drawing, model);
+                    FitLafDrawingViews(drawing, model, denominator);
                     var view = (View)drawing.GetFirstView();
                     if (view != null) view = (View)view.GetNextView();
                     while (view != null)
