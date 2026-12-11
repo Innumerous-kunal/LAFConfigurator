@@ -3065,6 +3065,9 @@ namespace LAFConfigurator.Services
                         LoggerService.Log("GenerationService", "WARNING: Final filter dimensions could not be verified; catalog not updated.");
                 }
                 top = finalTop;
+                GenerationCancellation.ThrowIfCancelled("before drawing preparation");
+                ProgressService.Report(95,"Preparing numbered drawing");
+                bool drawingReady = _solidWorksService.PrepareLafDrawing(finalDrawing, finalTop, wo, context.AssemblyNumber, cfg.CustomerName);
                 new ConfigurationExporter().Export(cfg,reports,"NumberedCadDemo_OptionsUnapplied",context.AssemblyNumber,System.Environment.UserName);
                 LoggerService.Log("GenerationService","Numbered CAD saved: " + top);
                 ProgressService.Report(100,"Numbered CAD saved; review SolidWorks");
