@@ -449,13 +449,34 @@
                         Converter={StaticResource GenerationBoolToVis}}"/>
 
                     <Button Grid.Column="1"
-                    Style="{StaticResource DangerSolidButton}"
-                    Content="Terminate Generation"
+                    
                     Height="42"
                     Margin="8,0,0,0"
                     Command="{Binding TerminateCommand}"
                     Visibility="{Binding IsGenerating,
-                        Converter={StaticResource GenerationBoolToVis}}"/>
+                        Converter={StaticResource GenerationBoolToVis}}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource DangerSolidButton}">
+                                <Setter Property="Content" Value="Terminate Generation"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsTerminating}" Value="True">
+                                        <Setter Property="Content" Value="Terminating"/>
+                                        <Setter Property="Background" Value="#F8B4B4"/>
+                                        <Setter Property="Foreground" Value="#7F1D1D"/>
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border Background="{TemplateBinding Background}" CornerRadius="6">
+                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
 
                 </Grid>
 
