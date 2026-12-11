@@ -1351,6 +1351,67 @@ namespace LAFConfigurator.Services
         /// the run carries on; a drawing is never worth failing a built change part over.
         /// Returns the number of component instances hidden.
         /// </summary>
+        // Fit the existing view group into a conservative drawing area.
+        // Sheet coordinates and view outlines are in metres.
+        private void FitLafDrawingViews(DrawingDoc drawing, ModelDoc2 model)
+        {
+            var sheet = (Sheet)drawing.GetCurrentSheet();
+            double width=0, height=0;
+            sheet.GetSize(ref width, ref height);
+            if (width <= 0 || height <= 0) throw new IOException("Invalid drawing sheet size.");
+            double left=width*0.06, right=width*0.94, bottom=height*0.25, top=height*0.94;
+            var views = new List<View>();
+            var first = (View)drawing.GetFirstView();
+            for (var view = first == null ? null : (View)first.GetNextView(); view != null; view = (View)view.GetNextView())
+                views.Add(view);
+            if (views.Count == 0) throw new IOException("No views to fit.");
+            // Preserve projected-view relationships: scale the sheet and translate
+            // only independent base views. Validate actual resulting outlines.
+            for (int attempt=0;attempt<8;attempt++)
+            {
+                double minX=double.PositiveInfinity,minY=double.PositiveInfinity,maxX=double.NegativeInfinity,maxY=double.NegativeInfinity;
+                foreach (var view in views)
+                {
+                    var outline = view.GetOutline() as double[];
+                    if (outline == null || outline.Length != 4 || outline.Any(v=>double.IsNaN(v)||double.IsInfinity(v)))
+                        throw new IOException("Drawing view outline unavailable.");
+                    minX=Math.Min(minX,outline[0]); minY=Math.Min(minY,outline[1]);
+                    maxX=Math.Max(maxX,outline[2]); maxY=Math.Max(maxY,outline[3]);
+                }
+                double spanX=maxX-minX,spanY=maxY-minY;
+                if (spanX<=0 || spanY<=0) throw new IOException("Invalid drawing view bounds.");
+                if (minX>=left && maxX<=right && minY>=bottom && maxY<=top)
+                {
+                    LoggerService.Log("SolidWorksGenerationService","Drawing view group fits reserved sheet area.");
+                    return;
+                }
+                double factor=Math.Min((right-left)/spanX,(top-bottom)/spanY);
+                if (factor<1 || attempt>0)
+                {
+                    var properties=sheet.GetProperties() as double[];
+                    if(properties==null || properties.Length<4 || properties[2]<=0 || properties[3]<=0)
+                        throw new IOException("Cannot read drawing sheet scale.");
+                    double scale=properties[2]/properties[3]*Math.Min(0.9,factor*0.95);
+                    if (!sheet.SetScale(scale,1.0,true,true)) throw new IOException("Cannot set drawing sheet scale.");
+                    foreach(var view in views)
+                        if (view.GetBaseView()==null) view.UseSheetScale=1;
+                    model.ForceRebuild3(false);
+                    // Re-measure on the next iteration before moving views.
+                    continue;
+                }
+                double dx=(left+right-minX-maxX)/2,dy=(bottom+top-minY-maxY)/2;
+                foreach(var view in views)
+                {
+                    if(view.GetBaseView()!=null) continue;
+                    var position=view.Position as double[];
+                    if(position==null || position.Length<2) throw new IOException("Drawing view position unavailable.");
+                    view.Position=new double[]{position[0]+dx,position[1]+dy};
+                }
+                model.ForceRebuild3(false);
+            }
+            throw new IOException("Automatic drawing layout could not fit views; manual review required.");
+        }
+
         public bool PrepareLafDrawing(string drawingPath, string assemblyPath, string workOrder, string number, string customer)
         {
             try
@@ -1390,6 +1451,7 @@ namespace LAFConfigurator.Services
                 foreach (object sheet in sheets)
                 {
                     if (!drawing.ActivateSheet(Convert.ToString(sheet))) throw new IOException("Cannot activate drawing sheet.");
+                    FitLafDrawingViews(drawing, model);
                     var view = (View)drawing.GetFirstView();
                     if (view != null) view = (View)view.GetNextView();
                     while (view != null)
