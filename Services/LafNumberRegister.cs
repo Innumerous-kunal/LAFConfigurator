@@ -15,6 +15,58 @@ namespace LAFConfigurator.Services
             _path = Path.GetFullPath(path);
         }
 
+        // Persistent catalog of successfully saved filters. Only existing files
+        // are eligible; reservations alone are never evidence of successful CAD.
+        public string FindFilter(double[] dimensions)
+        {
+            if (dimensions == null || dimensions.Length != 3) return null;
+            using (var gate = new FileStream(_path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+            using (var book = new XLWorkbook(_path))
+            {
+                if (!book.Worksheets.Contains("FilterCatalog")) return null;
+                var sheet = book.Worksheet("FilterCatalog");
+                var last = sheet.LastRowUsed();
+                if (last == null) return null;
+                for (int row = 2; row <= last.RowNumber(); row++)
+                {
+                    string number = sheet.Cell(row,1).GetString();
+                    string file = sheet.Cell(row,5).GetString();
+                    if (number.Length != 8 || !number.StartsWith("11204", StringComparison.Ordinal) || !File.Exists(file)) continue;
+                    bool match = true;
+                    for (int i = 0; i < 3; i++)
+                    {
+                        double value;
+                        if (!double.TryParse(sheet.Cell(row,i+2).GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out value) ||
+                            double.IsNaN(value) || Math.Abs(value-dimensions[i]) > 1.0) match = false;
+                    }
+                    if (match) return number;
+                }
+                return null;
+            }
+        }
+
+        public void RecordFilter(string number, double[] dimensions, string file)
+        {
+            if (dimensions == null || dimensions.Length != 3 || !File.Exists(file)) return;
+            using (var gate = new FileStream(_path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+            using (var book = new XLWorkbook(_path))
+            {
+                var sheet = book.Worksheets.Contains("FilterCatalog") ? book.Worksheet("FilterCatalog") : book.AddWorksheet("FilterCatalog");
+                if (sheet.LastRowUsed() == null)
+                {
+                    string[] headers = {"Number","Xmm","Ymm","Zmm","File"};
+                    for (int i=0;i<headers.Length;i++) sheet.Cell(1,i+1).Value= headers[i];
+                }
+                int row = sheet.LastRowUsed().RowNumber()+1;
+                sheet.Cell(row,1).Value=number;
+                for(int i=0;i<3;i++) sheet.Cell(row,i+2).Value=dimensions[i].ToString("R", CultureInfo.InvariantCulture);
+                sheet.Cell(row,5).Value=file;
+                string temp = _path + "." + Guid.NewGuid().ToString("N") + ".xlsx";
+                try { book.SaveAs(temp); File.Replace(temp,_path,null); }
+                finally { if(File.Exists(temp)) File.Delete(temp); }
+            }
+        }
+
         public string Reserve(bool assembly, int category, int subgroup, string workOrder, int minimumExistingSerial = 99)
         {
             if (Array.IndexOf(new[] {1,2,3,4,5,11,12,13,14,15}, category) < 0)
