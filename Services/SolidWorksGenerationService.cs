@@ -2252,14 +2252,14 @@ namespace LAFConfigurator.Services
             return result;
         }
 
-        public double[] ReadLafFilterDimensions()
+        public double[] ReadLafFilterDimensions(string baseName = "MainFilter")
         {
             foreach (object item in (object[])ActiveAssembly.GetComponents(false))
             {
                 var component = (Component2)item;
                 if (component.IsSuppressed()) continue;
                 var doc = component.GetModelDoc2() as ModelDoc2;
-                if (doc == null || !string.Equals(Path.GetFileNameWithoutExtension(doc.GetPathName()), "MainFilter", StringComparison.OrdinalIgnoreCase)) continue;
+                if (doc == null || !string.Equals(Path.GetFileNameWithoutExtension(doc.GetPathName()), baseName, StringComparison.OrdinalIgnoreCase)) continue;
                 var part = doc as PartDoc;
                 if (part == null) return null;
                 var box = part.GetPartBox(true) as double[];
