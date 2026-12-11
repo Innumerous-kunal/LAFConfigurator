@@ -1366,6 +1366,14 @@ namespace LAFConfigurator.Services
             return new[]{boxes.Min(b=>b[0]),boxes.Min(b=>b[1]),boxes.Max(b=>b[2]),boxes.Max(b=>b[3])};
         }
 
+        private static void MoveLafView(View view,double x,double y)
+        {
+            var b=LafBounds(new[]{view});
+            var p=view.Position as double[];
+            if(p==null||p.Length<2) throw new IOException("View position unavailable.");
+            view.Position=new[]{p[0]+x-(b[0]+b[2])/2,p[1]+y-(b[1]+b[3])/2};
+        }
+
         private void FitLafDrawingViews(DrawingDoc drawing, ModelDoc2 model)
         {
             var sheet=(Sheet)drawing.GetCurrentSheet();
@@ -1377,28 +1385,27 @@ namespace LAFConfigurator.Services
             var sheetView=(View)drawing.GetFirstView();
             for(var v=sheetView==null?null:(View)sheetView.GetNextView();v!=null;v=(View)v.GetNextView()) views.Add(v);
             if(views.Count!=6) throw new IOException("Expected six master drawing views.");
-            // The master has one four-view orthographic family and two independent isometrics.
-            // Follow actual base-view relationships rather than assuming traversal order.
-            var groups=new Dictionary<string,List<View>>(StringComparer.OrdinalIgnoreCase);
-            var roots=new Dictionary<string,View>(StringComparer.OrdinalIgnoreCase);
+            // Identify master layout by view positions, not a fixed dependency topology.
+            // The four left views are orthographic; the two right views are isometric.
+            var ordered=views.OrderBy(v=>((double[])v.Position)[0]).ToList();
+            var groups=new Dictionary<string,List<View>> {
+                {"orthographic",ordered.Take(4).ToList()},
+                {"iso-left",new List<View>{ordered[4]}},
+                {"iso-right",new List<View>{ordered[5]}}
+            };
+            var keys=new[]{"orthographic","iso-left","iso-right"};
             foreach(var v in views)
             {
-                var root=v;
-                for(int depth=0;depth<6;depth++)
-                {
-                    var parent=root.GetBaseView() as View;
-                    if(parent==null) break;
-                    root=parent;
-                }
-                string name=root.Name;
-                if(!groups.ContainsKey(name)){groups.Add(name,new List<View>());roots.Add(name,root);}
-                groups[name].Add(v);
+                var parent=v.GetBaseView() as View;
+                var p=(double[])v.Position;
+                LoggerService.Log("SolidWorksGenerationService","Layout view "+v.Name+" base="+(parent==null?"none":parent.Name)+" position="+p[0]+","+p[1]);
             }
-            if(groups.Count!=3 || groups.Values.Count(g=>g.Count==4)!=1)
-                throw new IOException("Master view alignment differs from expected layout.");
-            var ortho=groups.Single(g=>g.Value.Count==4).Key;
-            var iso=groups.Where(g=>g.Key!=ortho).OrderBy(g=>LafBounds(g.Value)[0]).Select(g=>g.Key).ToArray();
-            var keys=new[]{ortho,iso[0],iso[1]};
+            // Preserve the original first-angle arrangement by identifying front,
+            // side and the two vertically aligned views from their original centers.
+            var orth=groups["orthographic"];
+            var side=orth.OrderByDescending(v=>((double[])v.Position)[0]).First();
+            var vertical=orth.Where(v=>v!=side).OrderBy(v=>((double[])v.Position)[1]).ToArray();
+            var lower=vertical[0];var front=vertical[1];var upper=vertical[2];
             // Measure the live BOM table using its annotation anchor and row/column sizes.
             // Protect the upper-right rectangle even if the table grows.
             double[] bom=null;
@@ -1444,14 +1451,26 @@ namespace LAFConfigurator.Services
                 if(!sheet.SetScale(scale,1.0,false,false)) throw new IOException("Cannot set sheet scale.");
                 foreach(var v in views) v.UseSheetScale=1;
                 if(!model.ForceRebuild3(false)) throw new IOException("Layout rebuild failed.");
-                for(int k=0;k<keys.Length;k++)
+                // Repack the orthographic views at the new scale, keeping front,
+                // upper and lower centers on one vertical axis and side on front axis.
+                var z0=zones[0];
+                var fb=LafBounds(new[]{front});var sb=LafBounds(new[]{side});
+                var ub=LafBounds(new[]{upper});var lb=LafBounds(new[]{lower});
+                double fw=fb[2]-fb[0],fh=fb[3]-fb[1],sw=sb[2]-sb[0],sh=sb[3]-sb[1];
+                double uw=ub[2]-ub[0],uh=ub[3]-ub[1],lw=lb[2]-lb[0],lh=lb[3]-lb[1];
+                double leftWidth=Math.Max(fw,Math.Max(uw,lw)),middleHeight=Math.Max(fh,sh);
+                double totalW=leftWidth+gap+sw,totalH=lh+uh+middleHeight+2*gap;
+                if(totalW>z0[2]-z0[0]||totalH>z0[3]-z0[1]) continue;
+                double x=z0[0]+(z0[2]-z0[0]-totalW)/2+leftWidth/2;
+                double y=z0[1]+(z0[3]-z0[1]-totalH)/2+lh+gap+middleHeight/2;
+                MoveLafView(front,x,y);
+                MoveLafView(side,x+leftWidth/2+gap+sw/2,y);
+                MoveLafView(lower,x,y-middleHeight/2-gap-lh/2);
+                MoveLafView(upper,x,y+middleHeight/2+gap+uh/2);
+                for(int k=1;k<keys.Length;k++)
                 {
-                    var b=LafBounds(groups[keys[k]]);
                     var z=zones[k];
-                    var root=roots[keys[k]];
-                    var p=root.Position as double[];
-                    if(p==null||p.Length<2) throw new IOException("View position unavailable.");
-                    root.Position=new[]{p[0]+(z[0]+z[2]-b[0]-b[2])/2,p[1]+(z[1]+z[3]-b[1]-b[3])/2};
+                    MoveLafView(groups[keys[k]][0],(z[0]+z[2])/2,(z[1]+z[3])/2);
                 }
                 if(!model.ForceRebuild3(false)) throw new IOException("Position rebuild failed.");
                 bool fits=true;
