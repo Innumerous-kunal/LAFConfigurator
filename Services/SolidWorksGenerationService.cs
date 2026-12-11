@@ -1445,11 +1445,16 @@ namespace LAFConfigurator.Services
                 Math.Min((height-2*margin-2*spacing)/orthH,
                 (bom[1]-title[3]-2*margin)/isoH));
             maxScale=Math.Min(maxScale,(bom[0]-margin-spacing)/orthW);
-            var candidates=new[]{20.0,25,30,32,40,50,60,80,100}
-                .Where(d=>1/d<=maxScale).ToArray();
-            if(candidates.Length==0) throw new IOException("No practical drawing scale fits.");
-            foreach(double denominator in candidates)
+            if(double.IsNaN(maxScale)||double.IsInfinity(maxScale)||maxScale<=0)
+                throw new IOException("Invalid calculated drawing scale.");
+            foreach(var v in views)
+                LoggerService.Log("SolidWorksGenerationService","Measured view "+v.Name+" unscaled width="+sizes[v.Name][0]+" height="+sizes[v.Name][1]+" original scale="+originalScale[v.Name]);
+            // Continuous scale derived from the actual six view extents.
+            // Round denominator upwards to a tenth, never impose the master scale.
+            double firstDenominator=Math.Max(0.1,Math.Ceiling(10/maxScale)/10);
+            for(int attempt=0;attempt<12;attempt++)
             {
+            double denominator=Math.Ceiling(firstDenominator*Math.Pow(1.12,attempt)*10)/10;
             double scale=1/denominator;
             LoggerService.Log("SolidWorksGenerationService","Calculated maximum scale="+maxScale+"; trying 1:"+denominator);
             try
@@ -1457,23 +1462,36 @@ namespace LAFConfigurator.Services
                 if(!sheet.SetScale(1,denominator,true,false)) throw new IOException("Cannot set sheet scale.");
                 foreach(var v in views) v.UseSheetScale=1;
                 if(!model.ForceRebuild3(false)) throw new IOException("Layout rebuild failed.");
-                double x=margin+leftW*scale/2;
-                double y=(height-orthH*scale-2*spacing)/2+sizes[lower.Name][1]*scale+spacing+midH*scale/2;
+                foreach(var v in views)
+                {
+                    LoggerService.Log("SolidWorksGenerationService","Actual view scale "+v.Name+"="+v.ScaleDecimal+" requested="+scale);
+                    if(Math.Abs(v.ScaleDecimal-scale)>scale*0.0001)
+                        throw new IOException("SolidWorks did not apply requested scale to "+v.Name);
+                }
+                var actual=views.ToDictionary(v=>v.Name,v=> {
+                    var q=LafBounds(new[]{v});return new[]{q[2]-q[0],q[3]-q[1]};
+                });
+                double actualLeft=Math.Max(actual[front.Name][0],Math.Max(actual[upper.Name][0],actual[lower.Name][0]));
+                double actualMid=Math.Max(actual[front.Name][1],actual[side.Name][1]);
+                double actualOrthW=actualLeft+actual[side.Name][0];
+                double actualOrthH=actualMid+actual[upper.Name][1]+actual[lower.Name][1];
+                double x=margin+actualLeft/2;
+                double y=(height-actualOrthH-2*spacing)/2+actual[lower.Name][1]+spacing+actualMid/2;
                 MoveLafView(front,x,y);
-                MoveLafView(side,x+leftW*scale/2+spacing+sizes[side.Name][0]*scale/2,y);
-                MoveLafView(lower,x,y-midH*scale/2-spacing-sizes[lower.Name][1]*scale/2);
-                MoveLafView(upper,x,y+midH*scale/2+spacing+sizes[upper.Name][1]*scale/2);
-                double start=margin+orthW*scale+2*spacing;
+                MoveLafView(side,x+actualLeft/2+spacing+actual[side.Name][0]/2,y);
+                MoveLafView(lower,x,y-actualMid/2-spacing-actual[lower.Name][1]/2);
+                MoveLafView(upper,x,y+actualMid/2+spacing+actual[upper.Name][1]/2);
+                double start=margin+actualOrthW+2*spacing;
                 double iy=(bom[1]+title[3])/2;
-                MoveLafView(isoLeft,start+sizes[isoLeft.Name][0]*scale/2,iy);
-                MoveLafView(isoRight,start+sizes[isoLeft.Name][0]*scale+spacing+sizes[isoRight.Name][0]*scale/2,iy);
+                MoveLafView(isoLeft,start+actual[isoLeft.Name][0]/2,iy);
+                MoveLafView(isoRight,start+actual[isoLeft.Name][0]+spacing+actual[isoRight.Name][0]/2,iy);
                 if(!model.ForceRebuild3(false)) throw new IOException("Position rebuild failed.");
                 foreach(var item in annotations)
                 {
                     var p=(double[])item.Item1.Position;var o=original[item.Item1.Name];var q=item.Item3;
                     double ratio=scale/originalScale[item.Item1.Name];
                     double ax=p[0]+(q[0]-o[0])*ratio,ay=p[1]+(q[1]-o[1])*ratio;
-                    if(!item.Item2.SetPosition2(ax,ay,0)) throw new IOException("Annotation reposition rejected: "+item.Item1.Name);
+                    if(!item.Item2.SetPosition2(ax,ay,0)) LoggerService.Warning("SolidWorksGenerationService","Annotation reposition rejected; checking actual position: "+item.Item1.Name);
                 }
                 if(!model.ForceRebuild3(false)) throw new IOException("Annotation rebuild failed.");
                 foreach(var v in views)
