@@ -1351,6 +1351,76 @@ namespace LAFConfigurator.Services
         /// the run carries on; a drawing is never worth failing a built change part over.
         /// Returns the number of component instances hidden.
         /// </summary>
+        public bool PrepareLafDrawing(string drawingPath, string assemblyPath, string workOrder, string number, string customer)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(drawingPath) || !File.Exists(drawingPath))
+                    throw new IOException("Numbered assembly drawing missing.");
+                string root = Path.GetDirectoryName(Path.GetFullPath(assemblyPath)) + Path.DirectorySeparatorChar;
+                if (!Path.GetFullPath(drawingPath).StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("Drawing is outside generated CAD folder.");
+                var dependencies = _swApp.GetDocumentDependencies2(drawingPath, true, true, false) as object[];
+                if (dependencies == null || dependencies.Length < 2 || dependencies.Length % 2 != 0)
+                    throw new IOException("Drawing dependency audit unavailable.");
+                bool assemblyFound = false;
+                for (int i=1;i<dependencies.Length;i+=2)
+                {
+                    string reference = Convert.ToString(dependencies[i]);
+                    if (!Path.IsPathRooted(reference) || !Path.GetFullPath(reference).StartsWith(root,StringComparison.OrdinalIgnoreCase) || !File.Exists(reference))
+                        throw new IOException("Unsafe drawing reference: " + reference);
+                    if (string.Equals(Path.GetFullPath(reference),Path.GetFullPath(assemblyPath),StringComparison.OrdinalIgnoreCase)) assemblyFound=true;
+                }
+                if (!assemblyFound) throw new IOException("Drawing does not reference generated assembly.");
+                int errors=0, warnings=0;
+                ModelDoc2 model = _swApp.OpenDoc6(drawingPath,(int)swDocumentTypes_e.swDocDRAWING,(int)swOpenDocOptions_e.swOpenDocOptions_Silent,"",ref errors,ref warnings);
+                var drawing = model as DrawingDoc;
+                if (drawing == null || errors != 0 || warnings != 0)
+                    throw new IOException("Drawing open errors/warnings: " + errors + "/" + warnings);
+                if (!string.Equals(Path.GetFullPath(model.GetPathName()),Path.GetFullPath(drawingPath),StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("Wrong drawing opened.");
+                var props = model.Extension.CustomPropertyManager[""];
+                var values = new Dictionary<string,string> { {"PART NUMBER",number},{"DRAWING NUMBER",number},{"WORK ORDER",workOrder},{"CUSTOMER",customer ?? ""},{"DATE",DateTime.Now.ToString("yyyy-MM-dd")} };
+                foreach (var pair in values)
+                    props.Add3(pair.Key,(int)swCustomInfoType_e.swCustomInfoText,pair.Value,(int)swCustomPropertyAddOption_e.swCustomPropertyDeleteAndAdd);
+                if (!model.ForceRebuild3(false)) throw new IOException("Drawing rebuild reported failure.");
+                var sheets = drawing.GetSheetNames() as object[];
+                if (sheets == null || sheets.Length == 0) throw new IOException("No drawing sheets.");
+                int views = 0;
+                foreach (object sheet in sheets)
+                {
+                    if (!drawing.ActivateSheet(Convert.ToString(sheet))) throw new IOException("Cannot activate drawing sheet.");
+                    var view = (View)drawing.GetFirstView();
+                    if (view != null) view = (View)view.GetNextView();
+                    while (view != null)
+                    {
+                        views++;
+                        string reference = view.GetReferencedModelName();
+                        if (string.IsNullOrWhiteSpace(reference) || !Path.IsPathRooted(reference) || !Path.GetFullPath(reference).StartsWith(root,StringComparison.OrdinalIgnoreCase) || !File.Exists(reference))
+                            throw new IOException("Unverified drawing view reference: " + reference);
+                        var annotation = view.GetFirstAnnotation3() as Annotation;
+                        while (annotation != null)
+                        {
+                            if (annotation.IsDangling()) throw new IOException("Dangling drawing annotation in sheet " + sheet);
+                            annotation = annotation.GetNext3() as Annotation;
+                        }
+                        view = (View)view.GetNextView();
+                    }
+                }
+                if (views == 0) throw new IOException("No model drawing views.");
+                errors=0; warnings=0;
+                if (!model.Save3((int)swSaveAsOptions_e.swSaveAsOptions_Silent,ref errors,ref warnings) || errors != 0 || warnings != 0)
+                    throw new IOException("Drawing save errors/warnings: " + errors + "/" + warnings);
+                LoggerService.Log("SolidWorksGenerationService","Numbered drawing saved; verified views: " + views);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                LoggerService.Warning("SolidWorksGenerationService","Drawing requires review; exports must be skipped: " + ex.Message);
+                return false;
+            }
+        }
+
         public int HideComponentsInDrawing(string drawingPath, IEnumerable<string> partCodes)
         {
             if (string.IsNullOrWhiteSpace(drawingPath) || !File.Exists(drawingPath))
