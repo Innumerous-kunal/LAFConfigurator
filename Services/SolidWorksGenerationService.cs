@@ -1353,67 +1353,123 @@ namespace LAFConfigurator.Services
         /// </summary>
         // Fit the existing view group into a conservative drawing area.
         // Sheet coordinates and view outlines are in metres.
+        private static bool LafOverlap(double[] a,double[] b,double gap)
+        {
+            return a[0]<b[2]+gap && a[2]>b[0]-gap && a[1]<b[3]+gap && a[3]>b[1]-gap;
+        }
+
+        private static double[] LafBounds(IEnumerable<View> views)
+        {
+            var boxes=views.Select(v=>v.GetOutline() as double[]).ToList();
+            if(boxes.Count==0 || boxes.Any(b=>b==null || b.Length!=4 || b.Any(x=>double.IsNaN(x)||double.IsInfinity(x))))
+                throw new IOException("Drawing view bounds unavailable.");
+            return new[]{boxes.Min(b=>b[0]),boxes.Min(b=>b[1]),boxes.Max(b=>b[2]),boxes.Max(b=>b[3])};
+        }
+
         private void FitLafDrawingViews(DrawingDoc drawing, ModelDoc2 model)
         {
-            var sheet = (Sheet)drawing.GetCurrentSheet();
-            double width=0, height=0;
-            sheet.GetSize(ref width, ref height);
-            if (width <= 0 || height <= 0) throw new IOException("Invalid drawing sheet size.");
-            double left=width*0.06, right=width*0.94, bottom=height*0.25, top=height*0.94;
-            // Reserve the entire right-hand strip for the anchored upper-right BOM.
-            // Conservative demo fallback until actual table extents are validated.
-            right = Math.Min(right, width*0.60);
-            LoggerService.Log("SolidWorksGenerationService","Drawing layout reserves rightmost 40% for BOM; table anchor is not modified.");
-            var views = new List<View>();
-            var first = (View)drawing.GetFirstView();
-            for (var view = first == null ? null : (View)first.GetNextView(); view != null; view = (View)view.GetNextView())
-                views.Add(view);
-            if (views.Count == 0) throw new IOException("No views to fit.");
-            // Preserve projected-view relationships: scale the sheet and translate
-            // only independent base views. Validate actual resulting outlines.
-            for (int attempt=0;attempt<8;attempt++)
+            var sheet=(Sheet)drawing.GetCurrentSheet();
+            double width=0,height=0;
+            sheet.GetSize(ref width,ref height);
+            if(width<=0 || height<=0) throw new IOException("Invalid sheet size.");
+            const double gap=0.005;
+            var views=new List<View>();
+            var sheetView=(View)drawing.GetFirstView();
+            for(var v=sheetView==null?null:(View)sheetView.GetNextView();v!=null;v=(View)v.GetNextView()) views.Add(v);
+            if(views.Count!=6) throw new IOException("Expected six master drawing views.");
+            // The master has one four-view orthographic family and two independent isometrics.
+            // Follow actual base-view relationships rather than assuming traversal order.
+            var groups=new Dictionary<string,List<View>>(StringComparer.OrdinalIgnoreCase);
+            var roots=new Dictionary<string,View>(StringComparer.OrdinalIgnoreCase);
+            foreach(var v in views)
             {
-                double minX=double.PositiveInfinity,minY=double.PositiveInfinity,maxX=double.NegativeInfinity,maxY=double.NegativeInfinity;
-                foreach (var view in views)
+                var root=v;
+                for(int depth=0;depth<6;depth++)
                 {
-                    var outline = view.GetOutline() as double[];
-                    if (outline == null || outline.Length != 4 || outline.Any(v=>double.IsNaN(v)||double.IsInfinity(v)))
-                        throw new IOException("Drawing view outline unavailable.");
-                    minX=Math.Min(minX,outline[0]); minY=Math.Min(minY,outline[1]);
-                    maxX=Math.Max(maxX,outline[2]); maxY=Math.Max(maxY,outline[3]);
+                    var parent=root.GetBaseView() as View;
+                    if(parent==null) break;
+                    root=parent;
                 }
-                double spanX=maxX-minX,spanY=maxY-minY;
-                if (spanX<=0 || spanY<=0) throw new IOException("Invalid drawing view bounds.");
-                if (minX>=left && maxX<=right && minY>=bottom && maxY<=top)
+                string name=root.Name;
+                if(!groups.ContainsKey(name)){groups.Add(name,new List<View>());roots.Add(name,root);}
+                groups[name].Add(v);
+            }
+            if(groups.Count!=3 || groups.Values.Count(g=>g.Count==4)!=1)
+                throw new IOException("Master view alignment differs from expected layout.");
+            var ortho=groups.Single(g=>g.Value.Count==4).Key;
+            var iso=groups.Where(g=>g.Key!=ortho).OrderBy(g=>LafBounds(g.Value)[0]).Select(g=>g.Key).ToArray();
+            var keys=new[]{ortho,iso[0],iso[1]};
+            // Measure the live BOM table using its annotation anchor and row/column sizes.
+            // Protect the upper-right rectangle even if the table grows.
+            double[] bom=null;
+            foreach(var v in new[]{sheetView}.Concat(views))
+            {
+                if(v==null) continue;
+                var table=v.GetFirstTableAnnotation() as TableAnnotation;
+                while(table!=null)
                 {
-                    LoggerService.Log("SolidWorksGenerationService","Drawing view group fits reserved sheet area.");
+                    if(table.Type==(int)swTableAnnotationType_e.swTableAnnotation_BillOfMaterials)
+                    {
+                        var annotation=table.GetAnnotation() as Annotation;
+                        var pos=annotation==null?null:annotation.GetPosition() as double[];
+                        if(pos==null || pos.Length<2) throw new IOException("BOM anchor unavailable.");
+                        double tw=0,th=0;
+                        for(int c=0;c<table.ColumnCount;c++) tw+=table.GetColumnWidth(c);
+                        for(int row=0;row<table.RowCount;row++) th+=table.GetRowHeight(row);
+                        if(tw<=0||th<=0) throw new IOException("BOM dimensions unavailable.");
+                        // Upper-right anchor assumed from approved master; conservative
+                        // union also protects against a top-left annotation origin.
+                        var b=new[]{Math.Max(0,pos[0]-tw),Math.Max(0,pos[1]-th),width,height};
+                        bom=bom==null?b:new[]{Math.Min(bom[0],b[0]),Math.Min(bom[1],b[1]),width,height};
+                    }
+                    table=table.GetNext() as TableAnnotation;
+                }
+            }
+            if(bom==null) throw new IOException("BOM table not found; layout not approved.");
+            // Title/revision block extents from the supplied A2 master PDF.
+            var title=new[]{width*0.65,0.0,width,height*0.15};
+            double split=width*0.46;
+            double isoBottom=title[3]+gap,isoTop=bom[1]-gap;
+            var zones=new[]{
+                new[]{width*0.025,height*0.025,Math.Min(split,bom[0]-gap),height*0.975},
+                new[]{split+gap,isoBottom,width*0.72-gap,isoTop},
+                new[]{width*0.72+gap,isoBottom,width*0.975,isoTop}
+            };
+            // Start above master scale, then reduce until actual rebuilt geometry fits.
+            var props=sheet.GetProperties() as double[];
+            if(props==null||props.Length<4||props[2]<=0||props[3]<=0) throw new IOException("Sheet scale unavailable.");
+            double scale=props[2]/props[3]*1.25;
+            for(int attempt=0;attempt<24;attempt++,scale*=0.90)
+            {
+                if(!sheet.SetScale(scale,1.0,false,false)) throw new IOException("Cannot set sheet scale.");
+                foreach(var v in views) v.UseSheetScale=1;
+                if(!model.ForceRebuild3(false)) throw new IOException("Layout rebuild failed.");
+                for(int k=0;k<keys.Length;k++)
+                {
+                    var b=LafBounds(groups[keys[k]]);
+                    var z=zones[k];
+                    var root=roots[keys[k]];
+                    var p=root.Position as double[];
+                    if(p==null||p.Length<2) throw new IOException("View position unavailable.");
+                    root.Position=new[]{p[0]+(z[0]+z[2]-b[0]-b[2])/2,p[1]+(z[1]+z[3]-b[1]-b[3])/2};
+                }
+                if(!model.ForceRebuild3(false)) throw new IOException("Position rebuild failed.");
+                bool fits=true;
+                for(int k=0;k<keys.Length;k++)
+                {
+                    var b=LafBounds(groups[keys[k]]);var z=zones[k];
+                    if(b[0]<z[0]||b[1]<z[1]||b[2]>z[2]||b[3]>z[3]||LafOverlap(b,bom,gap)||LafOverlap(b,title,gap)) fits=false;
+                }
+                for(int a=0;a<views.Count;a++)
+                    for(int b=a+1;b<views.Count;b++)
+                        if(LafOverlap(LafBounds(new[]{views[a]}),LafBounds(new[]{views[b]}),gap)) fits=false;
+                if(fits)
+                {
+                    LoggerService.Log("SolidWorksGenerationService","Zone layout fits at scale "+scale.ToString("R",System.Globalization.CultureInfo.InvariantCulture));
                     return;
                 }
-                double factor=Math.Min((right-left)/spanX,(top-bottom)/spanY);
-                if (factor<1 || attempt>0)
-                {
-                    var properties=sheet.GetProperties() as double[];
-                    if(properties==null || properties.Length<4 || properties[2]<=0 || properties[3]<=0)
-                        throw new IOException("Cannot read drawing sheet scale.");
-                    double scale=properties[2]/properties[3]*Math.Min(0.9,factor*0.95);
-                    if (!sheet.SetScale(scale,1.0,false,false)) throw new IOException("Cannot set drawing sheet scale.");
-                    foreach(var view in views)
-                        if (view.GetBaseView()==null) view.UseSheetScale=1;
-                    model.ForceRebuild3(false);
-                    // Re-measure on the next iteration before moving views.
-                    continue;
-                }
-                double dx=(left+right-minX-maxX)/2,dy=(bottom+top-minY-maxY)/2;
-                foreach(var view in views)
-                {
-                    if(view.GetBaseView()!=null) continue;
-                    var position=view.Position as double[];
-                    if(position==null || position.Length<2) throw new IOException("Drawing view position unavailable.");
-                    view.Position=new double[]{position[0]+dx,position[1]+dy};
-                }
-                model.ForceRebuild3(false);
             }
-            throw new IOException("Automatic drawing layout could not fit views; manual review required.");
+            throw new IOException("Drawing zones cannot accommodate views; manual review required.");
         }
 
         public bool PrepareLafDrawing(string drawingPath, string assemblyPath, string workOrder, string number, string customer)
