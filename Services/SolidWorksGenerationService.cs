@@ -2225,6 +2225,33 @@ namespace LAFConfigurator.Services
 
         // Filter identity is defined by its three physical dimensions, not its filename.
         // GetPartBox is approximate; use only for the explicitly approved filter tolerance.
+        // Diagnostic geometry signature only: matching mass properties do not prove
+        // identical geometry (for example, relocated symmetric holes).
+        public Dictionary<string,string> CaptureLafGeometrySignatures()
+        {
+            var result = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+            foreach (object item in (object[])ActiveAssembly.GetComponents(false))
+            {
+                var component = (Component2)item;
+                if (component.IsSuppressed()) continue;
+                var doc = component.GetModelDoc2() as ModelDoc2;
+                if (doc == null || !(doc is PartDoc)) continue;
+                string path = doc.GetPathName();
+                if (result.ContainsKey(path)) continue;
+                try
+                {
+                    var box = ((PartDoc)doc).GetPartBox(true) as double[];
+                    if (box == null || box.Length != 6 || box.Any(v => double.IsNaN(v) || double.IsInfinity(v))) continue;
+                    result.Add(path, string.Join("|", box.Select(v => Math.Round(v, 7).ToString("R", System.Globalization.CultureInfo.InvariantCulture))));
+                }
+                catch (Exception ex)
+                {
+                    LoggerService.Warning("SolidWorksGenerationService", "Geometry measurement unavailable: " + path + ": " + ex.Message);
+                }
+            }
+            return result;
+        }
+
         public double[] ReadLafFilterDimensions()
         {
             foreach (object item in (object[])ActiveAssembly.GetComponents(false))
