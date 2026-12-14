@@ -25,26 +25,12 @@ namespace LAFConfigurator.Services
                 !double.TryParse(c.AirflowVelocity, NumberStyles.None, CultureInfo.InvariantCulture,out r.VelocityFpm) ||
                 r.VelocityFpm <= 0) throw new InvalidOperationException("Incomplete engineering inputs.");
             ConfigurationValidator.TryDimensionMm(c.WorkingSurfaceHeight,c.WorkingSurfaceHeightUnit,out r.SurfaceHeightMm);
-            string configured = new SettingsService().Load().EngineeringExcel;
-            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
-                string.IsNullOrWhiteSpace(configured) ? "Automation formulas.xlsx" : configured);
-            using (var workbook = new XLWorkbook(path))
-            {
-                var sheet = workbook.Worksheet("Sheet2");
-                sheet.Cell("L3").Value = r.WidthMm / 304.8;
-                sheet.Cell("L4").Value = r.DepthMm / 304.8;
-                sheet.Cell("L5").Value = r.HeightMm / 304.8;
-                sheet.Cell("L7").Value = r.VelocityFpm;
-                sheet.Cell("L17").FormulaA1 = "IF(L16<=L15,1,0)";
-                r.FaceArea = sheet.Cell("L6").GetDouble();
-                r.AirflowCfm = sheet.Cell("L9").GetDouble();
-                r.AvailableFilterArea = sheet.Cell("L15").GetDouble();
-                r.RequiredFilterArea = sheet.Cell("L16").GetDouble();
-                foreach (double n in new[] {r.FaceArea,r.AirflowCfm,r.AvailableFilterArea,r.RequiredFilterArea})
-                    if (double.IsNaN(n) || double.IsInfinity(n) || n <= 0)
-                        throw new InvalidDataException("Invalid engineering workbook result.");
-                workbook.Save();
-            }
+            r.FaceArea = (r.WidthMm / 304.8) * (r.HeightMm / 304.8);
+            r.AirflowCfm = r.FaceArea * r.VelocityFpm;
+            r.AvailableFilterArea = 0.9 * (r.WidthMm / 304.8 - 2.0 / 12.0) * (r.DepthMm / 304.8 - 2.0 / 12.0);
+            r.RequiredFilterArea = r.FaceArea;
+            if (double.IsNaN(r.AirflowCfm) || double.IsInfinity(r.AirflowCfm) || r.AirflowCfm <= 0)
+                throw new InvalidDataException("Invalid calculated airflow.");
             return r;
         }
     }
