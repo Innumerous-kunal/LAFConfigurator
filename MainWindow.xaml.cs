@@ -14,6 +14,9 @@ namespace LAFConfigurator
 {
     public partial class MainWindow : Window
     {
+        private enum BrandingMode { None, INN, NKP }
+        private static readonly BrandingMode ActiveBranding = BrandingMode.NKP;
+
         private readonly ConfigPage _configPage;
         
         private readonly ConfigurationFileService _fileService =
@@ -27,6 +30,20 @@ namespace LAFConfigurator
         public MainWindow()
         {
             InitializeComponent();
+
+            if (ActiveBranding != BrandingMode.None)
+            {
+                string brand = ActiveBranding.ToString();
+                var logoUri = new Uri("pack://application:,,,/Assets/" + brand + "_Logo.png", UriKind.Absolute);
+                var iconUri = new Uri("pack://application:,,,/Assets/" + brand + "_AppIcon.ico", UriKind.Absolute);
+                if (BrandingResourceExists(logoUri))
+                {
+                    InnLogoImage.Source = new System.Windows.Media.Imaging.BitmapImage(logoUri);
+                    InnLogoImage.Visibility = Visibility.Visible;
+                }
+                if (BrandingResourceExists(iconUri))
+                    Icon = new System.Windows.Media.Imaging.BitmapImage(iconUri);
+            }
 
             DataContext = new MainViewModel();
 
@@ -42,6 +59,18 @@ namespace LAFConfigurator
                     if (ProcessLogList.Items.Count > 0)
                         ProcessLogList.ScrollIntoView(ProcessLogList.Items[ProcessLogList.Items.Count - 1]);
                 };
+        }
+
+        private static bool BrandingResourceExists(Uri uri)
+        {
+            try
+            {
+                var resource = Application.GetResourceStream(uri);
+                if (resource == null) return false;
+                resource.Stream.Dispose();
+                return true;
+            }
+            catch (System.IO.IOException) { return false; }
         }
 
         private void MainTabControl_SelectionChanged(
