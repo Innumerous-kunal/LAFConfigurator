@@ -409,6 +409,13 @@
   <ItemGroup>
     <Resource Include="Assets\INN_Logo.png" />
   </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets\Preview\Model_VLAF.png" />
+    <Resource Include="Assets\Preview\WorkingDepth.png" />
+    <Resource Include="Assets\Preview\WorkingHeight.png" />
+    <Resource Include="Assets\Preview\WorkingSurfaceHeight.png" />
+    <Resource Include="Assets\Preview\WorkingWidth.png" />
+  </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <!-- RELEASE only: tidy the deploy folder. Move the helper DLLs into a 'libs' subfolder (the CLR
        finds them via app.config's <probing privatePath="libs">, so they load NORMALLY - no
