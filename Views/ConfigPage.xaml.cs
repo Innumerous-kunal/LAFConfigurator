@@ -29,6 +29,9 @@ namespace LAFConfigurator.Views
             DataContext = _vm;
 
             Loaded += ConfigPage_Loaded;
+            Loaded += (sender, args) => {
+                if (string.IsNullOrEmpty(_vm.PreviewImage)) ShowDefaultLafPreview();
+            };
             Loaded += (sender, args) => RefreshEngineering();
             _vm.Configuration.PropertyChanged += EngineeringInput_Changed;
 
@@ -55,9 +58,15 @@ namespace LAFConfigurator.Views
         }
 
 
+        private void ShowDefaultLafPreview()
+        {
+            if (_vm != null && _vm.Configuration.Model == "VLAF")
+                _vm.ShowLafPreview("Model_VLAF", "Model :", "VLAF");
+        }
+
         private void LafModelPreview_Click(object sender, RoutedEventArgs e)
         {
-            _vm?.ShowLafPreview("Model_VLAF", "Model :", "VLAF");
+            ShowDefaultLafPreview();
         }
 
         private void LafDimensionPreview(object sender, RoutedEventArgs e)
@@ -93,6 +102,7 @@ namespace LAFConfigurator.Views
             {
                 _vm.SuppressPreview = false;
                 _vm.ClearPreview();
+                ShowDefaultLafPreview();
             }
         }
 
