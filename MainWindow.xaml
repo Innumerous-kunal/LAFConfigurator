@@ -4,7 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="INN CONFIGURATOR"
+        Title="CONFIGURATOR"
         WindowState="Maximized"
         Background="{StaticResource PageBrush}"
         FontSize="15"
@@ -14,15 +14,16 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="41*"/>
-            <ColumnDefinition Width="159*"/>
+            <ColumnDefinition Width="298*"/>
+            <ColumnDefinition Width="203*"/>
+            <ColumnDefinition Width="699*"/>
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
             <RowDefinition Height="30"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Background="{StaticResource BrandBlue}" BorderBrush="{StaticResource BrandBlueDark}" BorderThickness="0,0,0,1" Grid.ColumnSpan="2">
+        <Border Grid.Row="0" Background="{StaticResource BrandBlue}" BorderBrush="{StaticResource BrandBlueDark}" BorderThickness="0,0,0,1" Grid.ColumnSpan="3">
             <StackPanel Orientation="Horizontal">
 
                 <Menu Background="Transparent" VerticalAlignment="Center">
@@ -46,7 +47,7 @@
             </StackPanel>
         </Border>
 
-        <Grid Grid.Row="1" Grid.ColumnSpan="2">
+        <Grid Grid.Row="1" Grid.ColumnSpan="3">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="250"/>
                 <ColumnDefinition Width="*"/>

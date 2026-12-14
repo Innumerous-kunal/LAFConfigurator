@@ -416,6 +416,10 @@
     <Resource Include="Assets\Preview\WorkingSurfaceHeight.png" />
     <Resource Include="Assets\Preview\WorkingWidth.png" />
   </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets\NKP_Logo.ico" />
+    <Resource Include="Assets\NKP_Logo.png" />
+  </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <!-- RELEASE only: tidy the deploy folder. Move the helper DLLs into a 'libs' subfolder (the CLR
        finds them via app.config's <probing privatePath="libs">, so they load NORMALLY - no
