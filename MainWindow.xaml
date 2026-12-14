@@ -52,7 +52,7 @@
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <Grid Grid.Column="0" Background="White" Margin="0,0,2,0">
+            <Grid Grid.Column="0" Background="White" Margin="5,0,0,0">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
@@ -171,7 +171,7 @@
                                                     BorderBrush="{StaticResource BorderBrushSoft}"
                                                     BorderThickness="1,1,1,0"
                                                     Background="{StaticResource BrandBlueTint}"
-                                                    Margin="5,4,4,0"
+                                                    Margin="5,4,5,0"
                                                     SnapsToDevicePixels="True">
                                                 <ContentPresenter ContentSource="Header"
                                                                   HorizontalAlignment="Center"
@@ -199,7 +199,7 @@
                             </Style>
                         </TabControl.Resources>
 
-                        <TabItem Header="Specification" />
+                        <TabItem Header="Specification" HorizontalAlignment="Left" Margin="0,0,0,0"/>
 
                     </TabControl>
 
