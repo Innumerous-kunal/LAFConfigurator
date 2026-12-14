@@ -1603,13 +1603,23 @@ namespace LAFConfigurator.Services
                     throw new IOException("Export source is not loaded: " + source);
                 ActivateDocumentByPath(source);
                 object exportData = null;
-                if (string.Equals(Path.GetExtension(destination), ".pdf", StringComparison.OrdinalIgnoreCase))
+                bool isPdf = string.Equals(Path.GetExtension(destination), ".pdf", StringComparison.OrdinalIgnoreCase);
+                if (isPdf)
                 {
+                    var drawing = model as DrawingDoc;
+                    var names = drawing == null ? null : drawing.GetSheetNames() as Array;
+                    if (names == null) throw new IOException("Cannot retrieve PDF drawing sheets.");
+                    var sheets = names.Cast<object>().Select(x => Convert.ToString(x))
+                        .Where(x => !string.IsNullOrWhiteSpace(x) && !string.Equals(x, "DXF", StringComparison.OrdinalIgnoreCase))
+                        .ToArray();
+                    if (sheets.Length == 0) throw new IOException("No eligible PDF sheets (DXF excluded).");
                     var pdf = _swApp.GetExportFileData((int)swExportDataFileType_e.swExportPdfData) as ExportPdfData;
-                    if (pdf == null || !pdf.SetSheets((int)swExportDataSheetsToExport_e.swExportData_ExportAllSheets, null))
-                        throw new IOException("Cannot select all PDF sheets.");
+                    if (pdf == null) throw new IOException("Cannot initialize PDF export data.");
+                    if (!pdf.SetSheets((int)swExportDataSheetsToExport_e.swExportData_ExportSpecifiedSheets, sheets))
+                        throw new IOException("Cannot select PDF sheets: " + string.Join(", ", sheets));
                     pdf.ViewPdfAfterSaving = false;
                     exportData = pdf;
+                    LoggerService.Log("SolidWorksGenerationService", "PDF sheets: " + string.Join(", ", sheets));
                 }
                 if (dxf)
                 {
@@ -1618,22 +1628,77 @@ namespace LAFConfigurator.Services
                         throw new IOException("DXF sheet missing: " + source);
                     var sheet = drawing.GetCurrentSheet() as Sheet;
                     var props = sheet == null ? null : sheet.GetProperties() as double[];
-                    // Do not silently export a scaled manufacturing drawing.
-                    if (props == null || props.Length < 4 || Math.Abs(props[2] - props[3]) > 0.000001)
-                        throw new IOException("DXF sheet must have 1:1 scale.");
+                    if (props == null || props.Length < 4 || props[2] <= 0 || props[3] <= 0)
+                        throw new IOException("Cannot read DXF sheet scale.");
+                    bool changed = Math.Abs(props[2] / props[3] - 1.0) > 0.000001;
+                    if (changed && !sheet.SetScale(1, 1, true, false))
+                        throw new IOException("Cannot set DXF sheet scale to 1:1.");
                     var view = drawing.GetFirstView() as View;
                     if (view != null) view = view.GetNextView() as View;
                     while (view != null)
                     {
                         if (Math.Abs(view.ScaleDecimal - 1.0) > 0.000001)
-                            throw new IOException("DXF drawing view must have 1:1 scale.");
+                        {
+                            view.UseSheetScale = 1;
+                            changed = true;
+                        }
                         view = view.GetNextView() as View;
                     }
+                    if (changed && !model.ForceRebuild3(false))
+                        throw new IOException("DXF drawing rebuild failed.");
+                    props = sheet.GetProperties() as double[];
+                    if (props == null || props.Length < 4 || props[2] <= 0 || props[3] <= 0 ||
+                        Math.Abs(props[2] / props[3] - 1.0) > 0.000001)
+                        throw new IOException("DXF sheet scale verification failed.");
+                    view = drawing.GetFirstView() as View;
+                    if (view != null) view = view.GetNextView() as View;
+                    while (view != null)
+                    {
+                        if (Math.Abs(view.ScaleDecimal - 1.0) > 0.000001)
+                            throw new IOException("DXF view scale verification failed: " + view.Name);
+                        view = view.GetNextView() as View;
+                    }
+                    if (changed)
+                    {
+                        int saveErrors = 0, saveWarnings = 0;
+                        if (!model.Save3((int)swSaveAsOptions_e.swSaveAsOptions_Silent, ref saveErrors, ref saveWarnings)
+                            || saveErrors != 0 || saveWarnings != 0)
+                            throw new IOException("Cannot save corrected DXF drawing: " + saveErrors + "/" + saveWarnings);
+                    }
+                    LoggerService.Log("SolidWorksGenerationService", changed ? "DXF scale corrected and saved: 1:1" : "DXF scale already 1:1.");
                 }
-                if (!model.Extension.SaveAs(destination, (int)swSaveAsVersion_e.swSaveAsCurrentVersion,
-                    (int)swSaveAsOptions_e.swSaveAsOptions_Silent | (int)swSaveAsOptions_e.swSaveAsOptions_Copy,
-                    exportData, ref errors, ref warnings) || errors != 0 || warnings != 0 || !File.Exists(destination))
-                    throw new IOException("Export failed or reported warnings: " + errors + "/" + warnings);
+                int multiSheet = (int)swUserPreferenceIntegerValue_e.swDxfMultiSheetOption;
+                int noScale = (int)swUserPreferenceIntegerValue_e.swDxfOutputNoScale;
+                int oldMulti = 0, oldScale = 0;
+                bool restore = false;
+                try
+                {
+                    if (dxf)
+                    {
+                        oldMulti = _swApp.GetUserPreferenceIntegerValue(multiSheet);
+                        oldScale = _swApp.GetUserPreferenceIntegerValue(noScale);
+                        restore = true;
+                        if (!_swApp.SetUserPreferenceIntegerValue(multiSheet, (int)swDxfMultiSheet_e.swDxfActiveSheetOnly)
+                            || !_swApp.SetUserPreferenceIntegerValue(noScale, 1))
+                            throw new IOException("Cannot configure active-sheet-only 1:1 DXF export.");
+                    }
+                    if (isPdf || dxf) model.ClearSelection2(true);
+                    if (!model.Extension.SaveAs(destination, (int)swSaveAsVersion_e.swSaveAsCurrentVersion,
+                        (int)swSaveAsOptions_e.swSaveAsOptions_Silent | (int)swSaveAsOptions_e.swSaveAsOptions_Copy,
+                        exportData, ref errors, ref warnings) || errors != 0 || warnings != 0 || !File.Exists(destination)
+                        || ((isPdf || dxf) && new FileInfo(destination).Length == 0))
+                        throw new IOException("Export failed, empty, or reported warnings: " + errors + "/" + warnings);
+                }
+                finally
+                {
+                    if (restore)
+                    {
+                        bool multiRestored = _swApp.SetUserPreferenceIntegerValue(multiSheet, oldMulti);
+                        bool scaleRestored = _swApp.SetUserPreferenceIntegerValue(noScale, oldScale);
+                        if (!multiRestored || !scaleRestored)
+                            LoggerService.Warning("SolidWorksGenerationService", "Could not restore original DXF export preferences.");
+                    }
+                }
                 LoggerService.Log("SolidWorksGenerationService", "Export saved: " + destination);
                 return true;
             }
