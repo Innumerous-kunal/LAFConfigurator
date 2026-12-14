@@ -196,13 +196,6 @@ namespace LAFConfigurator.Views
                     EngineeringStatus.Text = "";
                     return;
                 }
-                string path = System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory, "Automation formulas.xlsx");
-                if (!System.IO.File.Exists(path))
-                {
-                    c.AirflowVolume = "";
-                    EngineeringStatus.Text = "Engineering workbook missing: " + path;
-                    return;
-                }
                 var result = LafEngineeringService.Calculate(c);
                 double cfm = result.AirflowCfm;
                 double available = result.AvailableFilterArea;
@@ -231,7 +224,7 @@ namespace LAFConfigurator.Views
                                 : System.Math.Ceiling(minimumDepthIn) + " in") +
                         (minimumDepthIn > 60 ? " (exceeds allowed depth)" : "");
                 }
-                if (cfm < 200 || cfm > 2000)
+                if (ConfigurationValidator.EnforceCfmLimits && ConfigurationValidator.IsCfmOutsideLimits(cfm))
                     EngineeringStatus.Text += " — Airflow outside 200–2000 CFM; generation blocked.";
 
             }
@@ -274,6 +267,9 @@ namespace LAFConfigurator.Views
             }
             property.SetValue(_vm.Configuration, converted);
             RefreshEngineering();
+            string key = combo.Tag as string;
+            string label = key == "WorkingWidth" ? "Working width :" : key == "WorkingDepth" ? "Working depth :" : key == "WorkingHeight" ? "Working height :" : key == "WorkingSurfaceHeight" ? "Working surface height :" : null;
+            if (label != null) _vm.ShowLafPreview(key, label, converted + " " + newUnit);
         }
 
         #region Numeric Validation
