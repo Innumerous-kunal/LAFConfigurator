@@ -15,13 +15,14 @@ namespace LAFConfigurator
     public partial class MainWindow : Window
     {
         private enum BrandingMode { None, INN, NKP }
-#if BRAND_NKP
-        private static readonly BrandingMode ActiveBranding = BrandingMode.NKP;
-#elif BRAND_INN
-        private static readonly BrandingMode ActiveBranding = BrandingMode.INN;
-#else
-        private static readonly BrandingMode ActiveBranding = BrandingMode.None;
-#endif
+        private static BrandingMode DetectBranding()
+        {
+            if (BrandingResourceExists(new Uri("pack://application:,,,/Assets/NKP_Logo.png", UriKind.Absolute)))
+                return BrandingMode.NKP;
+            if (BrandingResourceExists(new Uri("pack://application:,,,/Assets/INN_Logo.png", UriKind.Absolute)))
+                return BrandingMode.INN;
+            return BrandingMode.None;
+        }
 
         private readonly ConfigPage _configPage;
         
@@ -36,6 +37,7 @@ namespace LAFConfigurator
         public MainWindow()
         {
             InitializeComponent();
+            var ActiveBranding = DetectBranding();
 
             if (ActiveBranding != BrandingMode.None)
             {
