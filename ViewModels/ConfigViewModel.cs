@@ -95,6 +95,25 @@ namespace LAFConfigurator.ViewModels
             PreviewValue = value;
         }
 
+        public void ShowLafPreview(string photo, string label, string value)
+        {
+            if (SuppressPreview || State.ApplicationState.IsLoadingConfiguration) return;
+            var uri = new System.Uri("pack://application:,,,/Assets/Preview/" + photo + ".png");
+            PreviewImage = null;
+            try
+            {
+                var resource = System.Windows.Application.GetResourceStream(uri);
+                if (resource != null)
+                {
+                    resource.Stream.Dispose();
+                    PreviewImage = uri.AbsoluteUri;
+                }
+            }
+            catch (System.IO.IOException) { }
+            PreviewLabel = label;
+            PreviewValue = value;
+        }
+
         private bool DirRH => IsRHToLH;                                         // else LH to RH
         private bool InfeedTT => Configuration.InfeedMechanism == "Turntable";
         private bool InfeedCon => Configuration.InfeedMechanism == "Conveyor";
