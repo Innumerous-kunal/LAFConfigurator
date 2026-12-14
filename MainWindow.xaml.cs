@@ -41,10 +41,26 @@ namespace LAFConfigurator
                 string brand = ActiveBranding.ToString();
                 var logoUri = new Uri("pack://application:,,,/Assets/" + brand + "_Logo.png", UriKind.Absolute);
                 var iconUri = new Uri("pack://application:,,,/Assets/" + (ActiveBranding == BrandingMode.NKP ? "NKP_Logo.ico" : "INN_AppIcon.ico"), UriKind.Absolute);
-                InnLogoImage.Source = new System.Windows.Media.Imaging.BitmapImage(logoUri);
-                InnLogoImage.Visibility = Visibility.Visible;
-                if (BrandingResourceExists(iconUri))
+                try
+                {
+                    InnLogoImage.Source = System.Windows.Media.Imaging.BitmapFrame.Create(
+                        logoUri, System.Windows.Media.Imaging.BitmapCreateOptions.None,
+                        System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+                    InnLogoImage.Visibility = Visibility.Visible;
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Trace.TraceError("Branding logo load failed: " + ex);
+                    InnLogoImage.Visibility = Visibility.Collapsed;
+                }
+                try
+                {
                     Icon = System.Windows.Media.Imaging.BitmapFrame.Create(iconUri);
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Trace.TraceError("Branding icon load failed: " + ex);
+                }
             }
 
             DataContext = new MainViewModel();
