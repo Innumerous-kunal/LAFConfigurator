@@ -504,8 +504,10 @@
                        VerticalAlignment="Stretch"/>
                 <StackPanel Grid.Row="2" Margin="0,12,0,0">
                     <TextBlock Text="{Binding PreviewLabel}" FontWeight="SemiBold"
-                               Foreground="{StaticResource BrandBlue}" TextWrapping="Wrap"/>
-                    <TextBlock Text="{Binding PreviewValue}" TextWrapping="Wrap"/>
+                               Foreground="{StaticResource BrandBlue}" TextWrapping="Wrap"
+                               HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding PreviewValue}" TextWrapping="Wrap"
+                               HorizontalAlignment="Center"/>
                 </StackPanel>
             </Grid>
         </Border>
