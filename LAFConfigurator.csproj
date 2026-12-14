@@ -6,6 +6,7 @@
     <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
     <ProjectGuid>{04BBA0B6-B84F-49B7-82D7-7160AA8F9305}</ProjectGuid>
     <OutputType>WinExe</OutputType>
+    <BrandingMode Condition="'$(BrandingMode)' == ''">NKP</BrandingMode>
     <RootNamespace>LAFConfigurator</RootNamespace>
     <AssemblyName>LAFConfigurator</AssemblyName>
     <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
@@ -407,7 +408,7 @@
     <Resource Include="Assets\P10.png" />
   </ItemGroup>
   <ItemGroup>
-    <Resource Include="Assets\INN_Logo.png" />
+    <Resource Include="Assets\INN_Logo.png" Condition="'$(BrandingMode)' == 'INN'" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\Preview\Model_VLAF.png" />
@@ -418,11 +419,10 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\NKP_Logo.ico" />
-    <Resource Include="Assets\NKP_Logo.png" />
+    <Resource Include="Assets\NKP_Logo.png" Condition="'$(BrandingMode)' == 'NKP'" />
   </ItemGroup>
   <!-- Single branding switch: None, INN, or NKP. -->
   <PropertyGroup>
-    <BrandingMode Condition="'$(BrandingMode)' == ''">NKP</BrandingMode>
     <DefineConstants Condition="'$(BrandingMode)' == 'NKP'">$(DefineConstants);BRAND_NKP</DefineConstants>
     <DefineConstants Condition="'$(BrandingMode)' == 'INN'">$(DefineConstants);BRAND_INN</DefineConstants>
     <ApplicationIcon Condition="'$(BrandingMode)' == 'NKP'">Assets\NKP_Logo.ico</ApplicationIcon>
