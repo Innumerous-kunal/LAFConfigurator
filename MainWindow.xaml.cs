@@ -48,9 +48,15 @@ namespace LAFConfigurator
                 var iconUri = new Uri("pack://application:,,,/Assets/" + (ActiveBranding == BrandingMode.NKP ? "NKP_Logo.ico" : "INN_AppIcon.ico"), UriKind.Absolute);
                 try
                 {
-                    InnLogoImage.Source = System.Windows.Media.Imaging.BitmapFrame.Create(
-                        logoUri, System.Windows.Media.Imaging.BitmapCreateOptions.None,
-                        System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+                    var logoPath = System.IO.Path.Combine(
+                        AppDomain.CurrentDomain.BaseDirectory, "Assets", brand + "_Logo.png");
+                    var bitmap = new System.Windows.Media.Imaging.BitmapImage();
+                    bitmap.BeginInit();
+                    bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                    bitmap.UriSource = System.IO.File.Exists(logoPath)
+                        ? new Uri(logoPath, UriKind.Absolute) : logoUri;
+                    bitmap.EndInit();
+                    InnLogoImage.Source = bitmap;
                     InnLogoImage.Visibility = Visibility.Visible;
                 }
                 catch (Exception ex)
