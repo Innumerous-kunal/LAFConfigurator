@@ -2938,6 +2938,7 @@ namespace LAFConfigurator.Services
                 if (string.IsNullOrWhiteSpace(settings.OutputFolder) || !File.Exists(settings.SourceAssemblyPath))
                     throw new IOException("Check output folder and master skeleton path in Settings.json.");
                 if (PdmEnabled(context)) throw new InvalidOperationException("Disable PDM for the skeleton demo.");
+                ProgressService.Report(5, "Calculating engineering parameters");
                 var engineering = LafEngineeringService.Calculate(cfg);
                 if (ConfigurationValidator.IsCfmOutsideLimits(engineering.AirflowCfm))
                 {
@@ -2962,12 +2963,14 @@ namespace LAFConfigurator.Services
                 reports = Path.Combine(folder,"Reports");
                 ProgressService.Report(20, "Reserved assembly " + context.AssemblyNumber);
                 GenerationCancellation.ThrowIfCancelled("before SolidWorks");
+                ProgressService.Report(25, "Starting SolidWorks");
                 StartSolidWorks(context);
                 started = true;
+                ProgressService.Report(35, "Copying master skeleton");
                 string top, drawing;
                 if (!_solidWorksService.RunPackAndGoKeepNames(settings.SourceAssemblyPath,cad,out top,out drawing,context.AssemblyNumber))
                     throw new IOException("Skeleton Pack and Go failed; see run log.");
-                ProgressService.Report(65, "Skeleton copied");
+                ProgressService.Report(50, "Verifying and rebuilding copied skeleton");
                 GenerationCancellation.ThrowIfCancelled("after Pack and Go");
                 _solidWorksService.VerifyAndRebuildLafCopy(top,cad);
                 _solidWorksService.AuditLafDependencies(top,cad);
@@ -2985,7 +2988,7 @@ namespace LAFConfigurator.Services
                     {"airflowvelocity",engineering.VelocityFpm},
                     {"airflowvolume",engineering.AirflowCfm}
                 };
-                ProgressService.Report(80,"Applying primary equations");
+                ProgressService.Report(60,"Applying primary equations and rebuilding");
                 // Each run starts from the original skeleton, retaining its original
                 // count formulas for dimensions above the small-size threshold.
                 bool smallWidth = engineering.WidthMm <= 609.6;
@@ -3002,6 +3005,7 @@ namespace LAFConfigurator.Services
                 _solidWorksService.ApplyLafPrimaryEquations(primary);
                 _solidWorksService.AuditLafDependencies(top,cad);
                 GenerationCancellation.ThrowIfCancelled("after rebuild");
+                ProgressService.Report(70, "Inspecting components and reserving part numbers");
                 var manufactured = _solidWorksService.ReadLafManufacturedParts();
                 var updatedFilterDimensions = _solidWorksService.ReadLafFilterDimensions();
                 var updatedGeometry = _solidWorksService.CaptureLafGeometrySignatures();
@@ -3048,10 +3052,11 @@ namespace LAFConfigurator.Services
                     finalNumbers.Add(Path.Combine(finalCad, number + Path.GetExtension(part.Key)), number);
                     LoggerService.Log("GenerationService", "Renumber: " + part.Key + " -> " + number);
                 }
+                ProgressService.Report(78, "Saving modified working CAD");
                 _solidWorksService.SaveLafDocuments(top,cad);
                 _solidWorksService.CloseLafWorkingDocuments();
                 GenerationCancellation.ThrowIfCancelled("before final Pack and Go");
-                ProgressService.Report(90,"Packing numbered CAD");
+                ProgressService.Report(82,"Packing numbered CAD");
                 string finalTop, finalDrawing;
                 if (!_solidWorksService.RunPackAndGoKeepNames(top,finalCad,out finalTop,out finalDrawing,context.AssemblyNumber,rename,Path.Combine(folder,"Drawings")))
                     throw new IOException("Final numbered Pack and Go failed.");
@@ -3061,6 +3066,7 @@ namespace LAFConfigurator.Services
                         throw new IOException("Original manufactured filename remains in final pack: " + part.Key);
                 finalNumbers.Add(finalTop,context.AssemblyNumber);
                 GenerationCancellation.ThrowIfCancelled("before final CAD save");
+                ProgressService.Report(86, "Saving and verifying final numbered CAD");
                 _solidWorksService.SaveLafDocuments(finalTop,finalCad,finalNumbers);
                 _solidWorksService.AuditLafDependencies(finalTop,finalCad);
                 if (catalogFilterNumber != null)
@@ -3074,7 +3080,7 @@ namespace LAFConfigurator.Services
                 }
                 top = finalTop;
                 GenerationCancellation.ThrowIfCancelled("before drawing preparation");
-                ProgressService.Report(95,"Preparing numbered drawing");
+                ProgressService.Report(90,"Preparing assembly drawing");
                 double scaleDenominator = 10.0 + (20.0 / 3.0) * (
                     Math.Max(0, Math.Min(1, (engineering.WidthMm / 25.4 - 12) / 84)) +
                     Math.Max(0, Math.Min(1, (engineering.DepthMm / 25.4 - 12) / 48)) +
@@ -3083,6 +3089,7 @@ namespace LAFConfigurator.Services
                 bool drawingReady = _solidWorksService.PrepareLafDrawing(finalDrawing, finalTop, wo, context.AssemblyNumber, cfg.CustomerName, scaleDenominator);
                 string drawings = Path.Combine(folder,"Drawings");
                 bool exportsReady = drawingReady;
+                ProgressService.Report(92, "Exporting assembly PDF");
                 if (drawingReady)
                     exportsReady = _solidWorksService.ExportLafFile(finalDrawing, Path.Combine(folder,"PDF",context.AssemblyNumber+".pdf"));
                 // Inspect document-level properties on every generated part, independently of drawing availability.
@@ -3092,6 +3099,7 @@ namespace LAFConfigurator.Services
                     string number;
                     bool numbered = finalNumbers.TryGetValue(partPath,out number);
                     string baseName = Path.GetFileNameWithoutExtension(partPath);
+                    ProgressService.Report(94, "Preparing part drawings and exports: " + baseName);
                     string partDrawing = Path.Combine(drawings,baseName+".slddrw");
                     bool ready = false;
                     try
@@ -3125,7 +3133,9 @@ namespace LAFConfigurator.Services
                         LoggerService.Warning("GenerationService","Part export review: "+partPath+": "+ex.Message);
                     }
                 }
+                ProgressService.Report(96, "Saving configuration report");
                 new ConfigurationExporter().Export(cfg,reports,"NumberedCadDemo_OptionsUnapplied",context.AssemblyNumber,System.Environment.UserName);
+                ProgressService.Report(98, "Verifying references and cleaning temporary CAD");
                 GenerationCancellation.ThrowIfCancelled("before temporary CAD cleanup");
                 _solidWorksService.CloseLafWorkingDocuments();
                 _solidWorksService.VerifyAndRebuildLafCopy(finalTop,finalCad);
