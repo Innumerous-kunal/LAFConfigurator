@@ -429,8 +429,12 @@
     <ApplicationIcon Condition="'$(BrandingMode)' == 'None'"></ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
-    <Resource Include="Assets\NKP_Logo.png" />
-    <Resource Include="Assets\INN_Logo.png" />
+    <Content Include="Assets\NKP_Logo.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Assets\INN_Logo.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <!-- RELEASE only: tidy the deploy folder. Move the helper DLLs into a 'libs' subfolder (the CLR
