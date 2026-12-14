@@ -1489,14 +1489,15 @@ namespace LAFConfigurator.Services
                 LoggerService.Log("SolidWorksGenerationService","Layout checks completed at 1:"+denominator+"; annotations="+annotations.Count);
         }
 
-        public bool PrepareLafDrawing(string drawingPath, string assemblyPath, string workOrder, string number, string customer, double denominator)
+        public bool PrepareLafDrawing(string drawingPath, string assemblyPath, string workOrder, string number, string customer, double denominator, bool fitAssembly = true)
         {
             try
             {
                 if (string.IsNullOrWhiteSpace(drawingPath) || !File.Exists(drawingPath))
                     throw new IOException("Numbered assembly drawing missing.");
                 string root = Path.GetDirectoryName(Path.GetFullPath(assemblyPath)) + Path.DirectorySeparatorChar;
-                if (!Path.GetFullPath(drawingPath).StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                if (!Path.GetFullPath(drawingPath).StartsWith(root, StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(Path.GetDirectoryName(Path.GetFullPath(drawingPath)), Path.Combine(Path.GetDirectoryName(root.TrimEnd(Path.DirectorySeparatorChar)), "Drawings"), StringComparison.OrdinalIgnoreCase))
                     throw new IOException("Drawing is outside generated CAD folder.");
                 var dependencies = _swApp.GetDocumentDependencies2(drawingPath, true, true, false) as object[];
                 if (dependencies == null || dependencies.Length < 2 || dependencies.Length % 2 != 0)
@@ -1528,7 +1529,7 @@ namespace LAFConfigurator.Services
                 foreach (object sheet in sheets)
                 {
                     if (!drawing.ActivateSheet(Convert.ToString(sheet))) throw new IOException("Cannot activate drawing sheet.");
-                    FitLafDrawingViews(drawing, model, denominator);
+                    if (fitAssembly) FitLafDrawingViews(drawing, model, denominator);
                     var view = (View)drawing.GetFirstView();
                     if (view != null) view = (View)view.GetNextView();
                     while (view != null)
@@ -1556,6 +1557,90 @@ namespace LAFConfigurator.Services
             catch (Exception ex)
             {
                 LoggerService.Warning("SolidWorksGenerationService","Drawing requires review; exports must be skipped: " + ex.Message);
+                return false;
+            }
+        }
+
+        // Audit every packed drawing, including drawings of unchanged components.
+        public void AuditLafDrawingFiles(string drawingFolder, string cadFolder)
+        {
+            string root = Path.GetFullPath(cadFolder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            foreach (string path in Directory.GetFiles(drawingFolder, "*.slddrw"))
+            {
+                GenerationCancellation.ThrowIfCancelled("drawing dependency audit");
+                var deps = _swApp.GetDocumentDependencies2(path, true, true, false) as object[];
+                if (deps == null || deps.Length < 2 || deps.Length % 2 != 0)
+                    throw new IOException("Cannot verify drawing dependencies: " + path);
+                for (int i = 1; i < deps.Length; i += 2)
+                {
+                    string reference = Convert.ToString(deps[i]);
+                    if (!Path.IsPathRooted(reference) || !Path.GetFullPath(reference).StartsWith(root, StringComparison.OrdinalIgnoreCase) || !File.Exists(reference))
+                        throw new IOException("Unsafe drawing dependency: " + reference);
+                }
+            }
+        }
+
+        public bool LafPartExportRequested(string path, string property)
+        {
+            var model = _swApp.GetOpenDocumentByName(path) as ModelDoc2;
+            if (model == null || !string.Equals(model.GetPathName(), path, StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Generated part not loaded: " + path);
+            string stored, resolved;
+            bool wasResolved;
+            model.Extension.CustomPropertyManager[""].Get5(property, false, out stored, out resolved, out wasResolved);
+            return string.Equals((string.IsNullOrWhiteSpace(resolved) ? stored : resolved)?.Trim(), "YES", StringComparison.OrdinalIgnoreCase);
+        }
+
+        public bool ExportLafFile(string source, string destination, bool dxf = false)
+        {
+            try
+            {
+                GenerationCancellation.ThrowIfCancelled("CAD export");
+                if (File.Exists(destination)) throw new IOException("Export destination exists: " + destination);
+                int errors = 0, warnings = 0;
+                var model = _swApp.GetOpenDocumentByName(source) as ModelDoc2;
+                if (model == null || !string.Equals(model.GetPathName(), source, StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("Export source is not loaded: " + source);
+                ActivateDocumentByPath(source);
+                object exportData = null;
+                if (string.Equals(Path.GetExtension(destination), ".pdf", StringComparison.OrdinalIgnoreCase))
+                {
+                    var pdf = _swApp.GetExportFileData((int)swExportDataFileType_e.swExportPdfData) as ExportPdfData;
+                    if (pdf == null || !pdf.SetSheets((int)swExportDataSheetsToExport_e.swExportData_ExportAllSheets, null))
+                        throw new IOException("Cannot select all PDF sheets.");
+                    pdf.ViewPdfAfterSaving = false;
+                    exportData = pdf;
+                }
+                if (dxf)
+                {
+                    var drawing = model as DrawingDoc;
+                    if (drawing == null || !drawing.ActivateSheet("DXF"))
+                        throw new IOException("DXF sheet missing: " + source);
+                    var sheet = drawing.GetCurrentSheet() as Sheet;
+                    var props = sheet == null ? null : sheet.GetProperties() as double[];
+                    // Do not silently export a scaled manufacturing drawing.
+                    if (props == null || props.Length < 4 || Math.Abs(props[2] - props[3]) > 0.000001)
+                        throw new IOException("DXF sheet must have 1:1 scale.");
+                    var view = drawing.GetFirstView() as View;
+                    if (view != null) view = view.GetNextView() as View;
+                    while (view != null)
+                    {
+                        if (Math.Abs(view.ScaleDecimal - 1.0) > 0.000001)
+                            throw new IOException("DXF drawing view must have 1:1 scale.");
+                        view = view.GetNextView() as View;
+                    }
+                }
+                if (!model.Extension.SaveAs(destination, (int)swSaveAsVersion_e.swSaveAsCurrentVersion,
+                    (int)swSaveAsOptions_e.swSaveAsOptions_Silent | (int)swSaveAsOptions_e.swSaveAsOptions_Copy,
+                    exportData, ref errors, ref warnings) || errors != 0 || warnings != 0 || !File.Exists(destination))
+                    throw new IOException("Export failed or reported warnings: " + errors + "/" + warnings);
+                LoggerService.Log("SolidWorksGenerationService", "Export saved: " + destination);
+                return true;
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex)
+            {
+                LoggerService.Warning("SolidWorksGenerationService", "Export requires review: " + destination + ": " + ex.Message);
                 return false;
             }
         }
@@ -2623,7 +2708,7 @@ namespace LAFConfigurator.Services
             string sourcePath,
             string targetFolder,
             out string newTopPath,
-            out string newDrawingPath, string topNewBaseName = null, IDictionary<string,string> renameByPath = null)
+            out string newDrawingPath, string topNewBaseName = null, IDictionary<string,string> renameByPath = null, string drawingFolder = null)
         {
             newTopPath = null;
             newDrawingPath = null;
@@ -2710,7 +2795,7 @@ namespace LAFConfigurator.Services
                             renameByPath.TryGetValue(Path.ChangeExtension(src, ".sldprt"), out mapped))
                             keepName = mapped + Path.GetExtension(src);
                     }
-                    string dest = Path.Combine(targetFolder, keepName);
+                    string dest = Path.Combine(drawingFolder != null && string.Equals(Path.GetExtension(src), ".slddrw", StringComparison.OrdinalIgnoreCase) ? drawingFolder : targetFolder, keepName);
                     if (topNewBaseName != null && (File.Exists(dest) ||
                         saveTo.Take(i).Any(p => string.Equals(p, dest, StringComparison.OrdinalIgnoreCase))))
                         throw new IOException("Pack and Go destination collision: " + dest);
