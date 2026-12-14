@@ -15,7 +15,13 @@ namespace LAFConfigurator
     public partial class MainWindow : Window
     {
         private enum BrandingMode { None, INN, NKP }
+#if BRAND_NKP
         private static readonly BrandingMode ActiveBranding = BrandingMode.NKP;
+#elif BRAND_INN
+        private static readonly BrandingMode ActiveBranding = BrandingMode.INN;
+#else
+        private static readonly BrandingMode ActiveBranding = BrandingMode.None;
+#endif
 
         private readonly ConfigPage _configPage;
         
@@ -35,14 +41,14 @@ namespace LAFConfigurator
             {
                 string brand = ActiveBranding.ToString();
                 var logoUri = new Uri("pack://application:,,,/Assets/" + brand + "_Logo.png", UriKind.Absolute);
-                var iconUri = new Uri("pack://application:,,,/Assets/" + brand + "_AppIcon.ico", UriKind.Absolute);
+                var iconUri = new Uri("pack://application:,,,/Assets/" + (ActiveBranding == BrandingMode.NKP ? "NKP_Logo.ico" : "INN_AppIcon.ico"), UriKind.Absolute);
                 if (BrandingResourceExists(logoUri))
                 {
                     InnLogoImage.Source = new System.Windows.Media.Imaging.BitmapImage(logoUri);
                     InnLogoImage.Visibility = Visibility.Visible;
                 }
                 if (BrandingResourceExists(iconUri))
-                    Icon = new System.Windows.Media.Imaging.BitmapImage(iconUri);
+                    Icon = System.Windows.Media.Imaging.BitmapFrame.Create(iconUri);
             }
 
             DataContext = new MainViewModel();
