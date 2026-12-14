@@ -9,8 +9,7 @@
         Background="{StaticResource PageBrush}"
         FontSize="15"
         MinWidth="1200"
-        MinHeight="800"
-        Icon="pack://application:,,,/Assets/INN_AppIcon.ico">
+        MinHeight="800">
 
     <Grid>
         <Grid.ColumnDefinitions>
@@ -60,7 +59,7 @@
                 </Grid.RowDefinitions>
 
                 <StackPanel Grid.Row="0" Margin="10">
-                    <Image Source="pack://application:,,,/Assets/INN_Logo.png" 
+                    <Image x:Name="InnLogoImage" Visibility="Collapsed" 
                            Height="60"
                            Width="200"
                            Margin="0,0,0,20"
