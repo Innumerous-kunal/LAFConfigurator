@@ -14,6 +14,9 @@ namespace LAFConfigurator
 {
     public partial class MainWindow : Window
     {
+        // Set true to restore the INN logo and window/taskbar icon.
+        private static readonly bool EnableInnBranding = false;
+
         private readonly ConfigPage _configPage;
         
         private readonly ConfigurationFileService _fileService =
@@ -27,6 +30,15 @@ namespace LAFConfigurator
         public MainWindow()
         {
             InitializeComponent();
+
+            if (EnableInnBranding)
+            {
+                InnLogoImage.Source = new System.Windows.Media.Imaging.BitmapImage(
+                    new Uri("pack://application:,,,/Assets/INN_Logo.png", UriKind.Absolute));
+                InnLogoImage.Visibility = Visibility.Visible;
+                Icon = new System.Windows.Media.Imaging.BitmapImage(
+                    new Uri("pack://application:,,,/Assets/INN_AppIcon.ico", UriKind.Absolute));
+            }
 
             DataContext = new MainViewModel();
 
