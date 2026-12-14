@@ -1678,7 +1678,7 @@ namespace LAFConfigurator.Services
                         oldMulti = _swApp.GetUserPreferenceIntegerValue(multiSheet);
                         oldScale = _swApp.GetUserPreferenceIntegerValue(noScale);
                         restore = true;
-                        if (!_swApp.SetUserPreferenceIntegerValue(multiSheet, (int)swDxfMultiSheet_e.swDxfActiveSheetOnly)
+                        if (!_swApp.SetUserPreferenceIntegerValue(multiSheet, (int)swDxfMultisheet_e.swDxfActiveSheetOnly)
                             || !_swApp.SetUserPreferenceIntegerValue(noScale, 1))
                             throw new IOException("Cannot configure active-sheet-only 1:1 DXF export.");
                     }
