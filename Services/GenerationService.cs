@@ -2939,8 +2939,12 @@ namespace LAFConfigurator.Services
                     throw new IOException("Check output folder and master skeleton path in Settings.json.");
                 if (PdmEnabled(context)) throw new InvalidOperationException("Disable PDM for the skeleton demo.");
                 var engineering = LafEngineeringService.Calculate(cfg);
-                if (engineering.AirflowCfm < 200 || engineering.AirflowCfm > 2000)
-                    throw new InvalidOperationException("Calculated airflow must be 200–2000 CFM.");
+                if (ConfigurationValidator.IsCfmOutsideLimits(engineering.AirflowCfm))
+                {
+                    if (ConfigurationValidator.EnforceCfmLimits)
+                        throw new InvalidOperationException("Calculated airflow must be 200–2000 CFM.");
+                    LoggerService.Warning("GenerationService", "CFM limits bypassed for demo: " + engineering.AirflowCfm);
+                }
                 if (!engineering.FilterSufficient)
                     LoggerService.Warning("GenerationService", "Insufficient filter area; generation allowed. Available / required (ft²): " +
                         engineering.AvailableFilterArea.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " / " +
@@ -2953,7 +2957,7 @@ namespace LAFConfigurator.Services
                     throw new IOException("Output already exists: " + folder);
                 string finalCad = Path.Combine(folder, "Assemblies");
                 string cad = Path.Combine(folder, "_Working");
-                foreach (string name in new[] {"Assemblies","Parts","Drawings","PDF","STEP","DXF","Reports"})
+                foreach (string name in new[] {"Assemblies","Drawings","PDF","STEP","DXF","Reports"})
                     Directory.CreateDirectory(Path.Combine(folder,name));
                 reports = Path.Combine(folder,"Reports");
                 ProgressService.Report(20, "Reserved assembly " + context.AssemblyNumber);
