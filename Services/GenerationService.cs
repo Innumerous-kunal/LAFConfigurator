@@ -3093,7 +3093,8 @@ namespace LAFConfigurator.Services
                 if (drawingReady)
                     exportsReady = _solidWorksService.ExportLafFile(finalDrawing, Path.Combine(folder,"PDF",context.AssemblyNumber+".pdf"));
                 // Inspect document-level properties on every generated part, independently of drawing availability.
-                foreach (string partPath in Directory.GetFiles(finalCad,"*.sldprt"))
+                foreach (string partPath in Directory.GetFiles(finalCad,"*.sldprt")
+                    .Where(path => !Path.GetFileName(path).StartsWith("~$", StringComparison.Ordinal)))
                 {
                     GenerationCancellation.ThrowIfCancelled("part drawings and exports");
                     string number;
