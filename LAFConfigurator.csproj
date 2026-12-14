@@ -408,7 +408,6 @@
     <Resource Include="Assets\P10.png" />
   </ItemGroup>
   <ItemGroup>
-    <Resource Include="Assets\INN_Logo.png" Condition="'$(BrandingMode)' == 'INN'" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\Preview\Model_VLAF.png" />
@@ -419,7 +418,6 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\NKP_Logo.ico" />
-    <Resource Include="Assets\NKP_Logo.png" Condition="'$(BrandingMode)' == 'NKP'" />
   </ItemGroup>
   <!-- Single branding switch: None, INN, or NKP. -->
   <PropertyGroup>
@@ -429,6 +427,16 @@
     <ApplicationIcon Condition="'$(BrandingMode)' == 'INN'">Assets\INN_AppIcon.ico</ApplicationIcon>
     <ApplicationIcon Condition="'$(BrandingMode)' == 'None'"></ApplicationIcon>
   </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Assets\NKP_Logo.png" />
+    <Resource Include="Assets\INN_Logo.png" />
+  </ItemGroup>
+  <Target Name="GenerateBrandingSelection" BeforeTargets="BeforeCompile">
+    <WriteLinesToFile File="$(IntermediateOutputPath)BrandingSelection.g.cs" Lines="namespace LAFConfigurator { internal static class BrandingSelection { internal const string Mode = &quot;$(BrandingMode)&quot;%3B } }" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)BrandingSelection.g.cs" />
+    </ItemGroup>
+  </Target>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <!-- RELEASE only: tidy the deploy folder. Move the helper DLLs into a 'libs' subfolder (the CLR
        finds them via app.config's <probing privatePath="libs">, so they load NORMALLY - no
