@@ -17,8 +17,13 @@ namespace LAFConfigurator
         private enum BrandingMode { None, INN, NKP }
         private static BrandingMode DetectBranding()
         {
-            BrandingMode mode;
-            return Enum.TryParse(BrandingSelection.Mode, true, out mode) ? mode : BrandingMode.None;
+#if BRAND_INN
+            return BrandingMode.INN;
+#elif BRAND_NONE
+            return BrandingMode.None;
+#else
+            return BrandingMode.NKP;
+#endif
         }
 
         private readonly ConfigPage _configPage;
