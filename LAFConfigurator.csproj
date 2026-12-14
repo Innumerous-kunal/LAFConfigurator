@@ -384,6 +384,7 @@
     -->
   </ItemGroup>
   <ItemGroup>
+    <Resource Include="Assets\Preview\*.png" />
     <Resource Include="Assets\P1.png" />
     <Resource Include="Assets\P13.png" />
     <Resource Include="Assets\P14.png" />
