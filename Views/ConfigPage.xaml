@@ -130,7 +130,7 @@
                                Foreground="{StaticResource BrandBlue}"
                                Margin="0,0,10,0" Height="22"/>
                     <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
-                        <RadioButton Content="VLAF"
+                        <RadioButton Content="VLAF" Click="LafModelPreview_Click"
                                      GroupName="Model"
                                      IsChecked="{Binding Configuration.ChoiceModel0, Mode=TwoWay}"
                                      IsEnabled="True"/>
@@ -154,7 +154,7 @@
                     <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
                         <TextBlock Text="(W, D, H) =" Margin="0,0,10,0"/>
                         <TextBox Width="100"
-                                 ToolTip="WorkingWidth"
+                                 ToolTip="WorkingWidth" GotKeyboardFocus="LafDimensionPreview" TextChanged="LafDimensionPreview"
                                  PreviewTextInput="Dimension_PreviewTextInput"
                                  DataObject.Pasting="Dimension_Pasting"
                                  AllowDrop="False"
@@ -172,7 +172,7 @@
                             <ComboBoxItem Content="ft+in" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                         </ComboBox>
                         <TextBox Width="100"
-                                 ToolTip="WorkingDepth"
+                                 ToolTip="WorkingDepth" GotKeyboardFocus="LafDimensionPreview" TextChanged="LafDimensionPreview"
                                  PreviewTextInput="Dimension_PreviewTextInput"
                                  DataObject.Pasting="Dimension_Pasting"
                                  AllowDrop="False"
@@ -190,7 +190,7 @@
                             <ComboBoxItem Content="ft+in" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                         </ComboBox>
                         <TextBox Width="100"
-                                 ToolTip="WorkingHeight"
+                                 ToolTip="WorkingHeight" GotKeyboardFocus="LafDimensionPreview" TextChanged="LafDimensionPreview"
                                  PreviewTextInput="Dimension_PreviewTextInput"
                                  DataObject.Pasting="Dimension_Pasting"
                                  AllowDrop="False"
@@ -216,7 +216,7 @@
                                />
                     <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,8">
                         <TextBox Width="100"
-                                 ToolTip="WorkingSurfaceHeight"
+                                 ToolTip="WorkingSurfaceHeight" GotKeyboardFocus="LafDimensionPreview" TextChanged="LafDimensionPreview"
                                  PreviewTextInput="Dimension_PreviewTextInput"
                                  DataObject.Pasting="Dimension_Pasting"
                                  AllowDrop="False"
