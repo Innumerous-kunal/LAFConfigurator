@@ -408,6 +408,8 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\INN_Logo.png" />
+    <Resource Include="Assets\NKP_Logo.png" Condition="Exists('Assets\NKP_Logo.png')" />
+    <Resource Include="Assets\NKP_AppIcon.ico" Condition="Exists('Assets\NKP_AppIcon.ico')" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\Preview\Model_VLAF.png" />
