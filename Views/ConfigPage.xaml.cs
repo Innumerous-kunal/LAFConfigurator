@@ -55,6 +55,29 @@ namespace LAFConfigurator.Views
         }
 
 
+        private void LafModelPreview_Click(object sender, RoutedEventArgs e)
+        {
+            _vm?.ShowLafPreview("Model_VLAF", "Model :", "VLAF");
+        }
+
+        private void LafDimensionPreview(object sender, RoutedEventArgs e)
+        {
+            var box = sender as TextBox;
+            if (_vm == null || box == null || !box.IsKeyboardFocusWithin) return;
+            string key = box.ToolTip as string;
+            string label;
+            string unit;
+            switch (key)
+            {
+                case "WorkingWidth": label = "Working width :"; unit = _vm.Configuration.WorkingWidthUnit; break;
+                case "WorkingDepth": label = "Working depth :"; unit = _vm.Configuration.WorkingDepthUnit; break;
+                case "WorkingHeight": label = "Working height :"; unit = _vm.Configuration.WorkingHeightUnit; break;
+                case "WorkingSurfaceHeight": label = "Working surface height :"; unit = _vm.Configuration.WorkingSurfaceHeightUnit; break;
+                default: return;
+            }
+            _vm.ShowLafPreview(key, label, (box.Text + " " + unit).Trim());
+        }
+
         #region Reset
 
         public void ResetForm()
