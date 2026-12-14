@@ -17,11 +17,8 @@ namespace LAFConfigurator
         private enum BrandingMode { None, INN, NKP }
         private static BrandingMode DetectBranding()
         {
-            if (BrandingResourceExists(new Uri("pack://application:,,,/Assets/NKP_Logo.png", UriKind.Absolute)))
-                return BrandingMode.NKP;
-            if (BrandingResourceExists(new Uri("pack://application:,,,/Assets/INN_Logo.png", UriKind.Absolute)))
-                return BrandingMode.INN;
-            return BrandingMode.None;
+            BrandingMode mode;
+            return Enum.TryParse(BrandingSelection.Mode, true, out mode) ? mode : BrandingMode.None;
         }
 
         private readonly ConfigPage _configPage;
@@ -44,11 +41,8 @@ namespace LAFConfigurator
                 string brand = ActiveBranding.ToString();
                 var logoUri = new Uri("pack://application:,,,/Assets/" + brand + "_Logo.png", UriKind.Absolute);
                 var iconUri = new Uri("pack://application:,,,/Assets/" + (ActiveBranding == BrandingMode.NKP ? "NKP_Logo.ico" : "INN_AppIcon.ico"), UriKind.Absolute);
-                if (BrandingResourceExists(logoUri))
-                {
-                    InnLogoImage.Source = new System.Windows.Media.Imaging.BitmapImage(logoUri);
-                    InnLogoImage.Visibility = Visibility.Visible;
-                }
+                InnLogoImage.Source = new System.Windows.Media.Imaging.BitmapImage(logoUri);
+                InnLogoImage.Visibility = Visibility.Visible;
                 if (BrandingResourceExists(iconUri))
                     Icon = System.Windows.Media.Imaging.BitmapFrame.Create(iconUri);
             }
