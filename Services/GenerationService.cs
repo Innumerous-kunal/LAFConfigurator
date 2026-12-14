@@ -3053,7 +3053,7 @@ namespace LAFConfigurator.Services
                 GenerationCancellation.ThrowIfCancelled("before final Pack and Go");
                 ProgressService.Report(90,"Packing numbered CAD");
                 string finalTop, finalDrawing;
-                if (!_solidWorksService.RunPackAndGoKeepNames(top,finalCad,out finalTop,out finalDrawing,context.AssemblyNumber,rename))
+                if (!_solidWorksService.RunPackAndGoKeepNames(top,finalCad,out finalTop,out finalDrawing,context.AssemblyNumber,rename,Path.Combine(folder,"Drawings")))
                     throw new IOException("Final numbered Pack and Go failed.");
                 _solidWorksService.VerifyAndRebuildLafCopy(finalTop,finalCad);
                 foreach (var part in rename)
@@ -3081,11 +3081,67 @@ namespace LAFConfigurator.Services
                     Math.Max(0, Math.Min(1, (engineering.HeightMm / 25.4 - 12) / 48)));
                 scaleDenominator = Math.Round(scaleDenominator, 2, MidpointRounding.AwayFromZero);
                 bool drawingReady = _solidWorksService.PrepareLafDrawing(finalDrawing, finalTop, wo, context.AssemblyNumber, cfg.CustomerName, scaleDenominator);
+                string drawings = Path.Combine(folder,"Drawings");
+                bool exportsReady = drawingReady;
+                if (drawingReady)
+                    exportsReady = _solidWorksService.ExportLafFile(finalDrawing, Path.Combine(folder,"PDF",context.AssemblyNumber+".pdf"));
+                // Inspect document-level properties on every generated part, independently of drawing availability.
+                foreach (string partPath in Directory.GetFiles(finalCad,"*.sldprt"))
+                {
+                    GenerationCancellation.ThrowIfCancelled("part drawings and exports");
+                    string number;
+                    bool numbered = finalNumbers.TryGetValue(partPath,out number);
+                    string baseName = Path.GetFileNameWithoutExtension(partPath);
+                    string partDrawing = Path.Combine(drawings,baseName+".slddrw");
+                    bool ready = false;
+                    try
+                    {
+                        bool step = _solidWorksService.LafPartExportRequested(partPath,"STEP GENERATION");
+                        bool dxf = _solidWorksService.LafPartExportRequested(partPath,"DXF GENERATION");
+                        if ((numbered || dxf) && File.Exists(partDrawing))
+                        {
+                            ready = _solidWorksService.PrepareLafDrawing(partDrawing,partPath,wo,baseName,cfg.CustomerName,1,false);
+                            exportsReady &= ready;
+                            if (ready && numbered)
+                                exportsReady &= _solidWorksService.ExportLafFile(partDrawing,Path.Combine(folder,"PDF",baseName+".pdf"));
+                        }
+                        if (step)
+                            exportsReady &= _solidWorksService.ExportLafFile(partPath,Path.Combine(folder,"STEP",baseName+".step"));
+                        if (dxf)
+                        {
+                            if (ready)
+                                exportsReady &= _solidWorksService.ExportLafFile(partDrawing,Path.Combine(folder,"DXF",baseName+".dxf"),true);
+                            else
+                            {
+                                exportsReady = false;
+                                LoggerService.Warning("GenerationService","DXF requested but drawing unavailable or unverified: "+partPath);
+                            }
+                        }
+                    }
+                    catch (OperationCanceledException) { throw; }
+                    catch (Exception ex)
+                    {
+                        exportsReady = false;
+                        LoggerService.Warning("GenerationService","Part export review: "+partPath+": "+ex.Message);
+                    }
+                }
                 new ConfigurationExporter().Export(cfg,reports,"NumberedCadDemo_OptionsUnapplied",context.AssemblyNumber,System.Environment.UserName);
+                GenerationCancellation.ThrowIfCancelled("before temporary CAD cleanup");
+                _solidWorksService.CloseLafWorkingDocuments();
+                _solidWorksService.VerifyAndRebuildLafCopy(finalTop,finalCad);
+                _solidWorksService.AuditLafDependencies(finalTop,finalCad);
+                _solidWorksService.AuditLafDrawingFiles(drawings,finalCad);
+                GenerationCancellation.ThrowIfCancelled("before deleting temporary CAD");
+                if (exportsReady)
+                {
+                    if (Directory.Exists(cad)) Directory.Delete(cad,true);
+                    LoggerService.Log("GenerationService","Temporary working CAD removed: "+cad);
+                }
+                else LoggerService.Warning("GenerationService","Drawing/export review required; temporary CAD retained.");
                 LoggerService.Log("GenerationService","Numbered CAD saved: " + top);
                 ProgressService.Report(100,"Numbered CAD saved; review SolidWorks");
                 context.Result.Success = true;
-                context.Result.Message = "Equations applied, manufactured parts renumbered and CAD saved. Material and component options NOT applied. SolidWorks left open for inspection: " + top;
+                context.Result.Message = "Equations applied, manufactured parts renumbered and CAD saved. " + (exportsReady ? "Drawing/export processing complete. " : "Drawing/export warnings; review log. ") + "Material and component options NOT applied. SolidWorks left open for inspection: " + top;
                 return context.Result;
             }
             catch (OperationCanceledException)
