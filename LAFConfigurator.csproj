@@ -408,8 +408,6 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\INN_Logo.png" />
-    <Resource Include="Assets\NKP_Logo.png" Condition="Exists('Assets\NKP_Logo.png')" />
-    <Resource Include="Assets\NKP_AppIcon.ico" Condition="Exists('Assets\NKP_AppIcon.ico')" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\Preview\Model_VLAF.png" />
@@ -422,6 +420,15 @@
     <Resource Include="Assets\NKP_Logo.ico" />
     <Resource Include="Assets\NKP_Logo.png" />
   </ItemGroup>
+  <!-- Single branding switch: None, INN, or NKP. -->
+  <PropertyGroup>
+    <BrandingMode Condition="'$(BrandingMode)' == ''">NKP</BrandingMode>
+    <DefineConstants Condition="'$(BrandingMode)' == 'NKP'">$(DefineConstants);BRAND_NKP</DefineConstants>
+    <DefineConstants Condition="'$(BrandingMode)' == 'INN'">$(DefineConstants);BRAND_INN</DefineConstants>
+    <ApplicationIcon Condition="'$(BrandingMode)' == 'NKP'">Assets\NKP_Logo.ico</ApplicationIcon>
+    <ApplicationIcon Condition="'$(BrandingMode)' == 'INN'">Assets\INN_AppIcon.ico</ApplicationIcon>
+    <ApplicationIcon Condition="'$(BrandingMode)' == 'None'"></ApplicationIcon>
+  </PropertyGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <!-- RELEASE only: tidy the deploy folder. Move the helper DLLs into a 'libs' subfolder (the CLR
        finds them via app.config's <probing privatePath="libs">, so they load NORMALLY - no
