@@ -8,6 +8,8 @@ namespace LAFConfigurator.Services
 {
     public class ConfigurationValidator
     {
+        public const bool EnforceCfmLimits = false;
+        public static bool IsCfmOutsideLimits(double cfm) => cfm < 200 - 0.0001 || cfm > 2000 + 0.0001;
         public List<string> Validate(MachineConfiguration config)
         {
             var errors = new List<string>();
@@ -75,8 +77,8 @@ namespace LAFConfigurator.Services
                 "CFM", "L/s", "m3/h", "m3/min");
 
             double airflow;
-            if (TryAirflowCfm(config.AirflowVolume, config.AirflowVolumeUnit, out airflow)
-                && (airflow < 200 - 0.0001 || airflow > 2000 + 0.0001))
+            if (EnforceCfmLimits && TryAirflowCfm(config.AirflowVolume, config.AirflowVolumeUnit, out airflow)
+                && IsCfmOutsideLimits(airflow))
                 errors.Add("Airflow volume must be between 200 and 2000 CFM.");
 
             // Material selection
