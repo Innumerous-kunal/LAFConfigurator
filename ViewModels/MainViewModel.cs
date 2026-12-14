@@ -35,6 +35,7 @@ namespace LAFConfigurator.ViewModels
 
         private readonly DispatcherTimer _timer;
         private PhaseLine _currentPhase;
+        private bool _usesLogBanners;
 
         /// <summary>Phase-level progress shown in the Process Log panel - NOT the full log.</summary>
         public ObservableCollection<PhaseLine> ProcessLog { get; } = new ObservableCollection<PhaseLine>();
@@ -82,6 +83,7 @@ namespace LAFConfigurator.ViewModels
 
             RunOnUi(() =>
             {
+                _usesLogBanners = true;
                 // The previous phase is done the moment a new one starts.
                 MarkCurrentPhaseCompleted();
 
@@ -107,6 +109,7 @@ namespace LAFConfigurator.ViewModels
                     // A new run is starting - clear the previous phase list.
                     ProcessLog.Clear();
                     _currentPhase = null;
+                    _usesLogBanners = false;
                 }
 
                 if (percent >= 0)
@@ -115,8 +118,38 @@ namespace LAFConfigurator.ViewModels
                 if (!string.IsNullOrWhiteSpace(message))
                     Status = message;
 
-                if (percent >= 100)
+                // LAF demo reports its phases through ProgressService, not logger banners.
+                if (!_usesLogBanners && percent > 0 && percent < 100 &&
+                    !string.IsNullOrWhiteSpace(message) &&
+                    (_currentPhase == null || _currentPhase.Label != message))
+                {
                     MarkCurrentPhaseCompleted();
+                    var line = new PhaseLine
+                    {
+                        Label = message,
+                        Text = "> " + message + "  -  running...",
+                        Color = Brushes.DarkOrange,
+                        FontWeight = FontWeights.Bold
+                    };
+                    ProcessLog.Add(line);
+                    _currentPhase = line;
+                }
+
+                if (percent >= 100 && _currentPhase != null)
+                {
+                    bool failed = !string.IsNullOrEmpty(message) &&
+                        (message.IndexOf("error", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                         message.IndexOf("fail", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                         message.IndexOf("terminat", StringComparison.OrdinalIgnoreCase) >= 0);
+                    if (failed)
+                    {
+                        _currentPhase.Text = _currentPhase.Label + "  -  " + message;
+                        _currentPhase.Color = Brushes.Firebrick;
+                        _currentPhase.FontWeight = FontWeights.Normal;
+                    }
+                    else
+                        MarkCurrentPhaseCompleted();
+                }
             });
         }
 
