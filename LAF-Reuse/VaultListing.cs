@@ -41,10 +41,10 @@ namespace LAFConfigurator.Services.Reuse
 
         public static Decision Evaluate(IEdmVault5 vault, string folder, Part request,
             bool coverageConfirmed, Func<IEdmFile5,IEdmFolder5,Part> inspect,
-            Func<Part,Part,Geometry> compare, string cardConfiguration = "@")
+            string cardConfiguration = "@")
         {
             return ManufacturedReuse.Decide(request,
-                Read(vault, folder, inspect, cardConfiguration), coverageConfirmed, compare);
+                Read(vault, folder, inspect, cardConfiguration), coverageConfirmed);
         }
 
         // Use the existing PdmService.Vault. Absence of visible hits does not establish coverage.
