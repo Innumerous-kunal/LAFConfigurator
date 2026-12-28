@@ -8,23 +8,38 @@
     <Compile Include="ManufacturedReuse.cs" />
     <Compile Include="Tests.cs" />
   </ItemGroup>
-  <PropertyGroup Condition="'$(Configuration)' == 'Pdm'">
+  <PropertyGroup Condition="'$(Configuration)' == 'Pdm' Or '$(Configuration)' == 'SheetMetal'">
     <PlatformTarget>x64</PlatformTarget>
     <DefineConstants>$(DefineConstants);PDM</DefineConstants>
     <StartupObject>VaultProbe</StartupObject>
     <PdmInteropDll Condition="'$(PdmInteropDll)' == '' And Exists('C:\Program Files\SOLIDWORKS PDM\EPDM.Interop.epdm.dll')">C:\Program Files\SOLIDWORKS PDM\EPDM.Interop.epdm.dll</PdmInteropDll>
     <PdmInteropDll Condition="'$(PdmInteropDll)' == '' And Exists('C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS PDM\EPDM.Interop.epdm.dll')">C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS PDM\EPDM.Interop.epdm.dll</PdmInteropDll>
   </PropertyGroup>
-  <ItemGroup Condition="'$(Configuration)' == 'Pdm'">
+  <ItemGroup Condition="'$(Configuration)' == 'Pdm' Or '$(Configuration)' == 'SheetMetal'">
     <Compile Include="VaultListing.cs" />
-    <Compile Include="VaultProbe.cs" />
+    <Compile Include="VaultProbe.cs" Condition="'$(Configuration)' == 'Pdm'" />
     <Reference Include="EPDM.Interop.epdm">
       <HintPath>$(PdmInteropDll)</HintPath>
       <EmbedInteropTypes>false</EmbedInteropTypes>
       <Private>true</Private>
     </Reference>
   </ItemGroup>
-  <Target Name="RequireInstalledPdm" BeforeTargets="ResolveAssemblyReferences" Condition="'$(Configuration)' == 'Pdm'">
+  <PropertyGroup Condition="'$(Configuration)' == 'SheetMetal'">
+    <StartupObject>SheetMetalProbe</StartupObject>
+    <SwInteropDll Condition="'$(SwInteropDll)' == ''">C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS\SolidWorks.Interop.sldworks.dll</SwInteropDll>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Configuration)' == 'SheetMetal'">
+    <Compile Include="SheetMetalProbe.cs" />
+    <Reference Include="SolidWorks.Interop.sldworks">
+      <HintPath>$(SwInteropDll)</HintPath>
+      <EmbedInteropTypes>false</EmbedInteropTypes>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+  <Target Name="RequireSolidWorks" BeforeTargets="ResolveAssemblyReferences" Condition="'$(Configuration)' == 'SheetMetal'">
+    <Error Condition="!Exists('$(SwInteropDll)')" Text="Set SwInteropDll to the full path of your installed SolidWorks.Interop.sldworks.dll." />
+  </Target>
+  <Target Name="RequireInstalledPdm" BeforeTargets="ResolveAssemblyReferences" Condition="'$(Configuration)' == 'Pdm' Or '$(Configuration)' == 'SheetMetal'">
     <Error Condition="!Exists('$(PdmInteropDll)')" Text="Set PdmInteropDll to the full path of the installed EPDM.Interop.epdm.dll on this Windows PC." />
   </Target>
 </Project>
