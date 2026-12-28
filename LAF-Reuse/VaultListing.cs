@@ -20,6 +20,19 @@ namespace LAFConfigurator.Services.Reuse
             finally { card.CloseFile(false); }
         }
 
+        public static IEdmSearch5 CreatePartSearch(IEdmVault5 vault, IEdmFolder5 folder)
+        {
+            if (folder == null || folder.ID == vault.RootFolder.ID)
+                throw new InvalidOperationException("Choose a component folder below the vault root.");
+            IEdmSearch5 search=vault.CreateSearch();
+            search.StartFolderID=folder.ID;
+            search.Recursive=true;
+            search.FindFiles=true;
+            search.FindFolders=false;
+            search.FileName="*.sldprt";
+            return search;
+        }
+
         public static int LocalVersion(IEdmFile5 file, IEdmFolder5 folder)
         {
             object id = folder.ID;
@@ -42,12 +55,7 @@ namespace LAFConfigurator.Services.Reuse
                String.IsNullOrWhiteSpace(generatedFolder)) throw new InvalidOperationException("Vault or inspector unavailable");
             var folder=vault.GetFolderFromPath(generatedFolder);
             if(folder==null || folder.ID==vault.RootFolder.ID) throw new InvalidOperationException("Select a dedicated generated folder");
-            IEdmSearch5 search=vault.CreateSearch();
-            search.StartFolderID=folder.ID;
-            search.Recursive=true;
-            search.FindFiles=true;
-            search.FindFolders=false;
-            search.FileName="*.sldprt";
+            var search = CreatePartSearch(vault, folder);
             for(var row=search.GetFirstResult();row!=null;row=search.GetNextResult())
             {
                 IEdmFolder5 parent;
