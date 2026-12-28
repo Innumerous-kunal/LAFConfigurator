@@ -57,7 +57,7 @@
       (the log then says "No-PDM build" and all numbers are local DBG... placeholders).
       Override on the command line with /p:PdmInteropDll=<full path> if it is somewhere else.
     -->
-    <EnablePdm>false</EnablePdm>
+    <EnablePdm>true</EnablePdm>
     <PdmInteropDll Condition="'$(EnablePdm)' == 'true' And '$(PdmInteropDll)' == '' And Exists('C:\Program Files\SOLIDWORKS PDM\EPDM.Interop.epdm.dll')">C:\Program Files\SOLIDWORKS PDM\EPDM.Interop.epdm.dll</PdmInteropDll>
     <PdmInteropDll Condition="'$(EnablePdm)' == 'true' And '$(PdmInteropDll)' == '' And Exists('C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS PDM\EPDM.Interop.epdm.dll')">C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS PDM\EPDM.Interop.epdm.dll</PdmInteropDll>
     <HasPdm>false</HasPdm>
@@ -77,7 +77,7 @@
     <Reference Include="DocumentFormat.OpenXml.Framework, Version=3.5.1.0, Culture=neutral, PublicKeyToken=8fb06cb64d019a17, processorArchitecture=MSIL">
       <HintPath>packages\DocumentFormat.OpenXml.Framework.3.5.1\lib\net46\DocumentFormat.OpenXml.Framework.dll</HintPath>
     </Reference>
-    <Reference Include="EPDM.Interop.epdm" Condition="'$(EnablePdm)' == 'true'">
+    <Reference Include="EPDM.Interop.epdm" Condition="'$(HasPdm)' == 'true'">
       <!-- Point at the auto-detected DLL (same probe as HasPdm above). -->
       <HintPath>$(PdmInteropDll)</HintPath>
       <!-- EmbedInteropTypes MUST stay False. Embedding the interop types (No-PIA) breaks
@@ -373,6 +373,9 @@
   <!-- PDM-only: compiled in only when the EPDM interop DLL is present on this machine. -->
   <ItemGroup Condition="'$(HasPdm)' == 'true'">
     <Compile Include="Services\PdmService.cs" />
+    <Compile Include="LAF-Reuse\ManufacturedReuse.cs" />
+    <Compile Include="LAF-Reuse\VaultListing.cs" />
+    <Compile Include="LAF-Reuse\SolidBodyCheck.cs" />
     <!--
       EmbedInteropTypes must be FALSE for the EPDM interop: embedded (No-PIA)
       types cannot marshal EdmSelItem[] into the SAFEARRAY the batch utilities

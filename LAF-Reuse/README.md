@@ -1,9 +1,12 @@
 # Manufactured part reuse | LAF and FFU
-Run `dotnet run --project ReuseTests.csproj` from this directory with the .NET 8 SDK and runtime, or use RunTests.cmd with Visual Studio. Both paths run the same 14 simulated tests. Neither starts CAD nor connects to a vault.
 
-Standalone .NET Framework 4.8 source for review. No database, Excel catalogue, numbering, checkout or vault writes.
-Run RunTests.cmd from the Visual Studio 2022 Developer Command Prompt after extracting the ZIP. It tests the decision engine only. Keep Tests.cs outside the WPF application.
-Compile ManufacturedReuse.cs and SolidBodyCheck.cs with the existing SOLIDWORKS interop. Compile VaultListing.cs only in a PDM build with the Professional interop. Confirm the target branch before editing its project file.
+Run from LAF-Reuse on Windows with the .NET 8 runtime and a compatible SDK.
+
+- `dotnet run --project ReuseTests.csproj` runs 14 simulated tests without a vault.
+- `dotnet run --project ReuseTests.csproj -c Pdm` builds x64 against the installed EPDM.Interop.epdm.dll and prompts for a checked-in part in the local INNUMAEOURS view. Copy as path from Explorer, paste and press Enter. The test reads the database card at @. To select another card configuration use `dotnet run --project ReuseTests.csproj -c Pdm -- "C:\VaultView\Parts\001.SLDPRT" "Default"` with the actual path and configuration.
+- If detection fails, set the PdmInteropDll environment variable to the installed DLL's full path before running. A missing reference stops the Pdm test build. No PDM writes or numbering occur in the probe. PASS checks only identity and version.
+
+The WPF project enables PDM when the installed DLL is detected. It includes VaultListing.Evaluate, ManufacturedReuse and SolidBodyCheck. Evaluate connects the vault search and card read to the decision engine and requires a trusted inspector, coverage check and geometry comparator. The existing Generate action does not call Evaluate yet. Use the standalone probe for this trial.
 
 ## Integration contract
 1. Leave purchased parts on the current path. After rebuilding a generated manufactured part in isolation and before numbering, construct Part from controlled values. Use a shared component identifier across LAF/FFU. Specification must encode all nongeometric requirements (thickness, process, tolerances, hand, bend rules, coating and drawing requirements) using stable units. Tags() supplies properties for NEW generated files only. Never tag historical or purchased parts automatically.
