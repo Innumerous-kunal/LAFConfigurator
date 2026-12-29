@@ -79,18 +79,25 @@ static class Plan
             Check(Math.Abs(points[i]-value)<1e-6,"Expected collinear section strokes on the selected axis");
         return value;
     }
-    // One continuous model-space sketch segment, independent of line display style.
+    // The front view is unrotated and the plate defines its entire XY envelope.
+    // CSV coordinates use the lower left. Drawing sketch coordinates use the
+    // view centre, at model scale. Only sheet coordinates include view scale.
+    public const double Width=.500, Height=.220;
+    public static double Local(bool vertical,double target)=>target-(vertical?Width:Height)/2;
     public static double[] FullCut(bool vertical,double target)
     {
-        Check(target>0 && target<(vertical?.500:.220),"Cut outside plate");
-        return vertical?[target,-.012,0,target,.232,0]:[-.012,target,0,.512,target,0];
+        Check(target>0 && target<(vertical?Width:Height),"Cut outside plate");
+        double axis=Local(vertical,target);
+        double extent=(vertical?Height:Width)/2+.012;
+        return vertical?[axis,-extent,0,axis,extent,0]:[-extent,axis,0,extent,axis,0];
     }
     public static void VerifyCut(double[] a,bool vertical,double target,string id)
     {
-        double actual=CutPosition(a,vertical);
+        double actual=CutPosition(a,vertical)+(vertical?Width:Height)/2;
         Check(Math.Abs(actual-target)<1e-5,$"{id} line at {actual*1000:F3} mm, expected {target*1000:F3} mm");
         var span=a.Where((_,i)=>i%3==(vertical?1:0)).ToArray();
-        Check(span.Min()<=1e-5 && span.Max()>=(vertical?.220:.500)-1e-5,
+        double half=(vertical?Height:Width)/2;
+        Check(span.Min()<=-half+1e-5 && span.Max()>=half-1e-5,
             $"{id} line fails to span plate: {span.Min()*1000:F2} to {span.Max()*1000:F2} mm");
     }
     static void StrokeTests()
@@ -100,8 +107,14 @@ static class Plan
             Test([x,.02118856419696269,0,x,-.010955936493327267,0,x,.23095593649332735,0,x,.19879536355269212,0],true,target);
         double y=.17500000000000004;
         Test([.02118856419696269,y,0,-.010955936493327156,y,0,.510955936493327,y,0,.4787953635526919,y,0],false,.160);
+        foreach(var (vertical,coordinate,expected) in new[]{(true,.090,-.160),(true,.215,-.035),(true,.300,.050),(false,.160,.050)})
+        {
+            var cut=FullCut(vertical,coordinate);
+            Check(Math.Abs(CutPosition(cut,vertical)-expected)<1e-9,"Option 2 view-centre regression");
+        }
+        Console.WriteLine("PASS option 2: X -160, -35, +50 and Y +50 mm; rejected all four old cuts");
         bool rejected=false;
-        try { VerifyCut([.09,.095,0,.09,.125,0],true,.09,"short line"); }
+        try { VerifyCut([-.16,-.015,0,-.16,.015,0],true,.09,"short line"); }
         catch(InvalidOperationException){rejected=true;}
         Check(rejected,"Truncated section was accepted");
         foreach(double[] bad in new double[][]{[],[1,2,3],[1,0,0,1,1,0,1,1,0,2,2,0],[1,0,0,1,1,double.NaN]})
@@ -113,7 +126,13 @@ static class Plan
         Console.WriteLine("PASS four captured split lines, full-length cuts, truncated and invalid inputs");
         static void Test(double[] original,bool vertical,double target)
         {
-            VerifyCut(original,vertical,original[vertical?0:1],"captured");
+            bool rejected=false;
+            try {VerifyCut(original,vertical,original[vertical?0:1],"old uncentred cut");}
+            catch(InvalidOperationException){rejected=true;}
+            Check(rejected,"Accepted the previous false pass");
+            var centered=(double[])original.Clone();
+            for(int i=0;i<centered.Length;i+=3){centered[i]-=.250;centered[i+1]-=.110;}
+            VerifyCut(centered,vertical,original[vertical?0:1],"centred split cut");
             var line=FullCut(vertical,target);
             Check(line.Length==6,"Single sketch segment required");
             VerifyCut(line,vertical,target,"target");

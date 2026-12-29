@@ -14,6 +14,7 @@ class Demo
         "LAF-Sections","Demo"+Guid.NewGuid().ToString("N")[..10]);
     string FileFor(string name)=>Path.Combine(root,Path.GetFileName(root)+"_"+name);
     const double thick=.012;
+    readonly Dictionary<string,Component2> components=new();
     readonly Dictionary<string,SketchPoint> anchors=new();
     readonly Dictionary<string,View> sections=new();
     readonly Dictionary<string,SketchLine> guides=new();
@@ -77,7 +78,7 @@ class Demo
         });
         switch(id)
         {
-            case "Base": Boss(thick,s=>s.CreateCornerRectangle(0,0,0,.5,.22,0));break;
+            case "Base": Boss(thick,s=>s.CreateCornerRectangle(0,0,0,Width,Height,0));break;
             case "Boss": Boss(.058,s=>s.CreateCircleByRadius(0,0,0,.026));break;
             case "Block": Boss(.045,s=>s.CreateCornerRectangle(-.03,-.024,0,.03,.024,0));break;
             case "Bush": Ring(.032,.012);Ring(.02,.06);break;
@@ -95,6 +96,7 @@ class Demo
         var result=(Array)a.AddComponents3(new[]{FileFor(id+".SLDPRT")},m,new[]{""});
         Check(result?.Length==1,"Insert "+id);
         var component=(Component2)result.GetValue(0);
+        components.Add(id,component);
         assembly.ClearSelection2(true);
         Check(component.Select4(false,null,false),"Select "+id);
         if(!component.IsFixed()) a.FixComponent();
@@ -252,7 +254,7 @@ class Demo
             var p=anchors[r.Id];
             double target=r.Vertical?p.X:p.Y;
             var pts=FullCut(r.Vertical,target);
-            Console.WriteLine($"Position {r.Id} sketch at {target*1000:F3} mm");
+            Console.WriteLine($"{r.Id}: plate {target*1000:F3} mm, view offset {Local(r.Vertical,target)*1000:F3} mm");
             // GetLineInfo may return only short display strokes. Do not write them
             // back as the cutting sketch. Move the original full-length line instead.
             VerifyCut((double[])cut.GetLineInfo(),r.Vertical,r.Cut(true),r.Id+" master");
@@ -299,6 +301,19 @@ class Demo
         }
         throw new Exception("No layout fits down to 25% of master. Review drawing.");
     }
+    void VerifyProjection(Rule r,double[] strokes)
+    {
+        // Project the actual component origin independently from the sketch and CSV.
+        var math=(MathUtility)sw.GetMathUtility();
+        var origin=(MathPoint)math.CreatePoint(new double[3]);
+        var model=(MathPoint)origin.MultiplyTransform(components[r.Id].Transform2);
+        var projected=(MathPoint)model.MultiplyTransform(main.ModelToViewTransform);
+        double[] xy=(double[])projected.ArrayData;
+        int axis=r.Vertical?0:1;
+        double onSheet=fixedPosition[axis]+scale*CutPosition(strokes,r.Vertical);
+        Console.WriteLine($"{r.Id} sheet {(r.Vertical?"X":"Y")}: cut {onSheet*1000:F3}, component {xy[axis]*1000:F3} mm");
+        Check(Math.Abs(xy[axis]-onSheet)<.00002,"Projected cut misses "+r.Id+"; export blocked");
+    }
     void Validate(Rule[] rules)
     {
         CheckPrimary();
@@ -311,6 +326,7 @@ class Demo
             Check(c.GetLabel()==Label(occupied.Count),"Label "+r.Id);
             double[] a=(double[])c.GetLineInfo();
             VerifyCut(a,r.Vertical,r.Cut(false),r.Id);
+            VerifyProjection(r,a);
             var b=Bounds(v);
             Check(b.X>=space.X&&b.Y>=space.Y&&b.Right<=space.Right&&b.Top<=space.Top&&!occupied.Any(b.Hits),"Review placement "+r.Id);
             occupied.Add(b);
