@@ -16,7 +16,7 @@ class Demo
     const double thick=.012;
     readonly Dictionary<string,SketchPoint> anchors=new();
     readonly Dictionary<string,View> sections=new();
-    readonly Dictionary<string,double> expected=new();
+    readonly Dictionary<string,SketchLine> guides=new();
     static DrSection Cut(View v)=>(DrSection)v.GetSection();
     static Rect Bounds(View v)
     {
@@ -208,9 +208,11 @@ class Demo
             var sk=drawing.SketchManager;
             sk.AddToDB=true;
             SketchSegment line;
-            try {line=r.Vertical?sk.CreateLine(p.X,-.012,0,p.X,.232,0):sk.CreateLine(-.012,p.Y,0,.512,p.Y,0);}
+            var pts=FullCut(r.Vertical,r.Vertical?p.X:p.Y);
+            try {line=sk.CreateLine(pts[0],pts[1],0,pts[3],pts[4],0);}
             finally {sk.AddToDB=false;}
             Check(line!=null && line.Select4(false,null),"Section sketch "+r.Id);
+            guides.Add(r.Id,(SketchLine)line);
             var v=sheet.CreateSectionViewAt5(w*(.23+.52*(i%2)),h*(.19+.19*(i/2)),0,Label(i),0,null,0);
             Check(v!=null && Cut(v)!=null,"Section "+r.Id);
             v.RemoveAlignment();
@@ -247,24 +249,26 @@ class Demo
                 view.SetVisible(false,false);
                 continue;
             }
-            var a=(double[])cut.GetLineInfo();
-            double current=CutPosition(a,r.Vertical);
             var p=anchors[r.Id];
             double target=r.Vertical?p.X:p.Y;
-            int axis=r.Vertical?0:1;
-            double start=r.Cut(true);
-            // Match the measured original line against sketch, sheet and view-relative coordinates.
-            var origin=(MathPoint)((MathUtility)sw.GetMathUtility()).CreatePoint(new double[3]);
-            double zero=((double[])((MathPoint)origin.MultiplyTransform(main.ModelToViewTransform)).ArrayData)[axis];
-            var frames=new (double factor,double offset)[]{(1,0),(scale,zero),(scale,zero-fixedPosition[axis]),(1,(zero-fixedPosition[axis])/scale)};
-            var frame=frames.MinBy(t=>Math.Abs(t.factor*start+t.offset-current));
-            Check(Math.Abs(frame.factor*start+frame.offset-current)<1e-5,"Cannot identify line coordinates for "+r.Id);
-            expected[r.Id]=target*frame.factor+frame.offset;
-            double delta=expected[r.Id]-current;
-            Console.WriteLine($"Moving {r.Id}: {a.Length/6} stroke(s), {current*1000:F3} -> {expected[r.Id]*1000:F3} mm");
-            if(Math.Abs(delta)>1e-8) Check(cut.SetLineInfo(Shift(a,r.Vertical,delta)),"Move line "+r.Id);
+            var pts=FullCut(r.Vertical,target);
+            Console.WriteLine($"Position {r.Id} sketch at {target*1000:F3} mm");
+            // GetLineInfo may return only short display strokes. Do not write them
+            // back as the cutting sketch. Move the original full-length line instead.
+            VerifyCut((double[])cut.GetLineInfo(),r.Vertical,r.Cut(true),r.Id+" master");
+            if(Math.Abs(target-r.Cut(true))<1e-8)continue;
+            Check(sheet.ActivateView(main.GetName2()),"Activate parent "+r.Id);
+            drawing.ClearSelection2(true);
+            var guide=guides[r.Id];
+            var start=(SketchPoint)guide.GetStartPoint2();
+            var end=(SketchPoint)guide.GetEndPoint2();
+            Check(start.SetCoords(pts[0],pts[1],0) && end.SetCoords(pts[3],pts[4],0),
+                "Cannot move sketch endpoints "+r.Id);
+            drawing.EditRebuild3();
+            VerifyCut((double[])Cut(view).GetLineInfo(),r.Vertical,target,r.Id);
         }
-        drawing.EditRebuild3();
+        sheet.ActivateView("");
+        drawing.ClearSelection2(true);
         int n=0;
         foreach(var r in rules.Where(x=>x.Show))
         {
@@ -306,8 +310,7 @@ class Demo
             if(!r.Show){Check(!off.Visible&&c.Layer==hidden,"Unused line "+r.Id);continue;}
             Check(c.GetLabel()==Label(occupied.Count),"Label "+r.Id);
             double[] a=(double[])c.GetLineInfo();
-            double actual=CutPosition(a,r.Vertical);
-            Check(Math.Abs(actual-expected[r.Id])<1e-5,$"{r.Id} section missed anchor: {actual*1000:F3} vs {expected[r.Id]*1000:F3} mm");
+            VerifyCut(a,r.Vertical,r.Cut(false),r.Id);
             var b=Bounds(v);
             Check(b.X>=space.X&&b.Y>=space.Y&&b.Right<=space.Right&&b.Top<=space.Top&&!occupied.Any(b.Hits),"Review placement "+r.Id);
             occupied.Add(b);

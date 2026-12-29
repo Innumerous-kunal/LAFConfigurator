@@ -79,12 +79,19 @@ static class Plan
             Check(Math.Abs(points[i]-value)<1e-6,"Expected collinear section strokes on the selected axis");
         return value;
     }
-    public static double[] Shift(double[] original,bool vertical,double amount)
+    // One continuous model-space sketch segment, independent of line display style.
+    public static double[] FullCut(bool vertical,double target)
     {
-        CutPosition(original,vertical);
-        var a=(double[])original.Clone();
-        for(int i=vertical?0:1;i<a.Length;i+=3) a[i]+=amount;
-        return a;
+        Check(target>0 && target<(vertical?.500:.220),"Cut outside plate");
+        return vertical?[target,-.012,0,target,.232,0]:[-.012,target,0,.512,target,0];
+    }
+    public static void VerifyCut(double[] a,bool vertical,double target,string id)
+    {
+        double actual=CutPosition(a,vertical);
+        Check(Math.Abs(actual-target)<1e-5,$"{id} line at {actual*1000:F3} mm, expected {target*1000:F3} mm");
+        var span=a.Where((_,i)=>i%3==(vertical?1:0)).ToArray();
+        Check(span.Min()<=1e-5 && span.Max()>=(vertical?.220:.500)-1e-5,
+            $"{id} line fails to span plate: {span.Min()*1000:F2} to {span.Max()*1000:F2} mm");
     }
     static void StrokeTests()
     {
@@ -93,23 +100,23 @@ static class Plan
             Test([x,.02118856419696269,0,x,-.010955936493327267,0,x,.23095593649332735,0,x,.19879536355269212,0],true,target);
         double y=.17500000000000004;
         Test([.02118856419696269,y,0,-.010955936493327156,y,0,.510955936493327,y,0,.4787953635526919,y,0],false,.160);
-        Test([1,0,2,1,1,3,1,1,3,1,2,5,1,2,5,1,3,6],true,2);
+        bool rejected=false;
+        try { VerifyCut([.09,.095,0,.09,.125,0],true,.09,"short line"); }
+        catch(InvalidOperationException){rejected=true;}
+        Check(rejected,"Truncated section was accepted");
         foreach(double[] bad in new double[][]{[],[1,2,3],[1,0,0,1,1,0,1,1,0,2,2,0],[1,0,0,1,1,double.NaN]})
         {
             try { CutPosition(bad,true); }
             catch(InvalidOperationException) {continue;}
             throw new Exception("Invalid stroke array accepted");
         }
-        Console.WriteLine("PASS four captured cuts, three strokes, invalid inputs and unchanged transverse/Z coordinates");
+        Console.WriteLine("PASS four captured split lines, full-length cuts, truncated and invalid inputs");
         static void Test(double[] original,bool vertical,double target)
         {
-            var before=(double[])original.Clone();
-            int axis=vertical?0:1;
-            var shifted=Shift(original,vertical,target-original[axis]);
-            Check(original.SequenceEqual(before)&&shifted.Length==before.Length,"Original stroke data changed");
-            for(int i=0;i<before.Length;i++)
-                Check(i%3==axis?Math.Abs(shifted[i]-target)<1e-10:shifted[i]==before[i],"Bad endpoint "+i);
-            Check(Math.Abs(CutPosition(shifted,vertical)-target)<1e-10,"Bad readback");
+            VerifyCut(original,vertical,original[vertical?0:1],"captured");
+            var line=FullCut(vertical,target);
+            Check(line.Length==6,"Single sketch segment required");
+            VerifyCut(line,vertical,target,"target");
         }
     }
     static void Tests()
@@ -126,9 +133,7 @@ static class Plan
             for(int j=0;j<p.Length;j++) Check(!p.Take(j).Any(p[j].Hits),"Overlap");
             foreach(var r in shown)
             {
-                double x=r.Cut(true),target=r.Cut(false);
-                var a=Shift(r.Vertical?[x,0,0,x,1,0]:[0,x,0,1,x,0],r.Vertical,target-x);
-                Check(Math.Abs(a[r.Vertical?0:1]-target)<1e-8,"Line position");
+                VerifyCut(FullCut(r.Vertical,r.Cut(false)),r.Vertical,r.Cut(false),r.Id);
             }
         }
         Check(Pack(new(0,0,1,1),[new(0,0,2,1)])==null && Pack(new(0,0,1,1),[new(0,0,1,.5)])!=null,"Scale fallback");
