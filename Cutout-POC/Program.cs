@@ -1,5 +1,7 @@
 using System.Globalization;
-using System.Reflection;
+using SolidWorks.Interop.sldworks;
+using SolidWorks.Interop.swconst;
+using Environment = System.Environment;
 using System.Runtime.Versioning;
 using static Plan;
 
@@ -85,28 +87,30 @@ static class Plan
 [SupportedOSPlatform("windows")]
 class Cad
 {
-    dynamic sw,part,assembly,drawing,front,plane,sk,cut,patternSketch;
-    Assembly constants;
+    SldWorks sw;
+    ModelDoc2 part,assembly,drawing;
+    View front;
+    Feature plane,cut,patternSketch;
+    SketchManager sk;
     readonly string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "LAF-Cutouts","Run_"+Guid.NewGuid().ToString("N")[..10]);
     string PathFor(string suffix)=>Path.Combine(root,Path.GetFileName(root)+suffix);
-    int Code(string group,string key)=>(int)Enum.Parse(constants.GetType("SolidWorks.Interop.swconst."+group,true),key);
     static void Stage(string s)=>Console.WriteLine(">> "+s);
-    dynamic New(string kind)
+    ModelDoc2 New(string kind)
     {
-        var t=(string)sw.GetUserPreferenceStringValue(Code("swUserPreferenceStringValue_e","swDefaultTemplate"+kind));
+        var t=(string)sw.GetUserPreferenceStringValue((int)Enum.Parse<swUserPreferenceStringValue_e>("swDefaultTemplate"+kind));
         Require(File.Exists(t),"Set a default blank "+kind+" template in SOLIDWORKS.");
-        dynamic doc=sw.NewDocument(t,0,0d,0d);
+        ModelDoc2 doc=(ModelDoc2)sw.NewDocument(t,0,0d,0d);
         Require(doc!=null,"Cannot create "+kind);
         return doc;
     }
-    void Activate(dynamic doc)
+    void Activate(ModelDoc2 doc)
     {
         int err=0;
-        dynamic d=sw.ActivateDoc3(doc.GetTitle(),false,0,ref err);
+        ModelDoc2 d=(ModelDoc2)sw.ActivateDoc3(doc.GetTitle(),false,0,ref err);
         Require(d!=null && d.GetTitle()==doc.GetTitle(),"Activation error "+err);
     }
-    static void Save(dynamic doc,string path)
+    static void Save(ModelDoc2 doc,string path)
     {
         int err=0,warn=0;
         doc.ClearSelection2(true);
@@ -123,19 +127,19 @@ class Cad
         sk.InsertSketch(true);
         Require(sk.ActiveSketch!=null,"Sketch unavailable");
     }
-    dynamic EndSketch(string name)
+    Feature EndSketch(string name)
     {
 
         // Obtain the feature from the feature tree after closing this new sketch.
         part.ClearSelection2(true);
         sk.InsertSketch(true);
-        dynamic feat=part.Extension.GetLastFeatureAdded();
+        Feature feat=part.Extension.GetLastFeatureAdded();
         Require(feat!=null && feat.GetTypeName2()=="ProfileFeature","Cannot locate "+name);
         feat.Name=name;
         Require(feat.Name==name,"Sketch name already used: "+name);
         return feat;
     }
-    void Relate(dynamic a,dynamic b,string kind)
+    void Relate(SketchPoint a,SketchPoint b,string kind)
     {
         part.ClearSelection2(true);
         Require(a.Select4(false,null),"Select sketch point for "+kind);
@@ -145,7 +149,7 @@ class Cad
     }
     record Driver(string Dim,string Key,double Target);
     List<Driver> drivers=new();
-    List<dynamic> anchors=new();
+    List<SketchPoint> anchors=new();
     void Layout(Pt[] points)
     {
         Stage("Create construction layout with X/Y dimensions");
@@ -157,21 +161,22 @@ class Cad
             // Deliberately offset the as-drawn centres. Actual edges must move after assembly rebuild.
             double x=(p.X+1-(id==1?60:0))/1000,y=(p.Y+1-(id==1?40:0))/1000;
             sk.AddToDB=true;
-            dynamic line;
+            SketchSegment line;
             try { line=sk.CreateLine(0d,0d,0d,x,y,0d); }
             finally {sk.AddToDB=false;}
             line.ConstructionGeometry=true;
-            dynamic a=line.GetStartPoint2(), z=line.GetEndPoint2();
+            var guide=(SketchLine)line;
+            SketchPoint a=(SketchPoint)guide.GetStartPoint2(), z=(SketchPoint)guide.GetEndPoint2();
             Relate(a,null,"sgFIXED");
             anchors.Add(z);
             foreach(bool horizontal in new[]{true,false})
             {
                 part.ClearSelection2(true);
                 Require(a.Select4(false,null) && z.Select4(true,null),"Layout dimension selection");
-                dynamic dd=horizontal ? part.AddHorizontalDimension2(x/2,-.01*id,0d) :
-                    part.AddVerticalDimension2(-.01*id,y/2,0d);
+                DisplayDimension dd=horizontal ? (DisplayDimension)part.AddHorizontalDimension2(x/2,-.01*id,0d) :
+                    (DisplayDimension)part.AddVerticalDimension2(-.01*id,y/2,0d);
                 Require(dd!=null,"Unable to create layout dimension "+id);
-                dynamic d=dd.GetDimension2(0);
+                Dimension d=dd.GetDimension2(0);
                 double target=horizontal?p.X:p.Y;
                 Require(Near(d.SystemValue*1000,target+1-(id==1?(horizontal?60:40):0)),"Layout dimension value");
                 drivers.Add(new Driver(((string)d.FullName).Split('@')[0]+"@Cutout_Layout_Sketch",
@@ -186,22 +191,23 @@ class Cad
         BeginSketch();
         double x=(p.X+1)/1000,y=(p.Y+1)/1000;
         sk.CreateCornerRectangle(x-.06,y-.04,0d,x+.06,y+.04,0d);
-        dynamic corner=null;
-        foreach(dynamic sp in (Array)sk.ActiveSketch.GetSketchPoints2())
+        SketchPoint corner=null;
+        foreach(SketchPoint sp in (Array)sk.ActiveSketch.GetSketchPoints2())
             if(Near(sp.X*1000,x*1000-60) && Near(sp.Y*1000,y*1000-40)) {corner=sp;break;}
         Require(corner!=null,"Missing corner of seed rectangle");
         Relate(corner,anchors[0],"sgCOINCIDENT");
         // Keep the size fixed while the corner follows the assembly.
-        foreach(dynamic seg in (Array)sk.ActiveSketch.GetSketchSegments())
+        foreach(SketchSegment seg in (Array)sk.ActiveSketch.GetSketchSegments())
         {
             if(seg.ConstructionGeometry) continue;
-            dynamic a=seg.GetStartPoint2(), b=seg.GetEndPoint2();
+            var side=(SketchLine)seg;
+            SketchPoint a=(SketchPoint)side.GetStartPoint2(), b=(SketchPoint)side.GetEndPoint2();
             bool bottom=Near(a.Y*1000,y*1000-40) && Near(b.Y*1000,y*1000-40);
             bool left=Near(a.X*1000,x*1000-60) && Near(b.X*1000,x*1000-60);
             if(!bottom && !left) continue;
             part.ClearSelection2(true);
             Require(seg.Select4(false,null),"Seed edge selection");
-            dynamic dd=part.AddDimension2(bottom?x:x-.08,bottom?y-.06:y,0d);
+            DisplayDimension dd=(DisplayDimension)part.AddDimension2(bottom?x:x-.08,bottom?y-.06:y,0d);
             Require(dd!=null,"Seed size");
         }
         part.ClearSelection2(true);
@@ -217,7 +223,7 @@ class Cad
         for(int i=1;i<points.Length;i++)
         {
             sk.AddToDB=true;
-            dynamic sp;
+            SketchPoint sp;
             try {sp=sk.CreatePoint((points[i].X+1)/1000,(points[i].Y+1)/1000,0d);}
             finally {sk.AddToDB=false;}
             Relate(sp,anchors[i],"sgCOINCIDENT");
@@ -226,7 +232,7 @@ class Cad
         patternSketch=EndSketch("Cutout_Pattern_Sketch");
         part.ClearSelection2(true);
         Require(cut.Select2(false,4) && patternSketch.Select2(true,64),"Pattern selection");
-        dynamic pat=part.FeatureManager.FeatureSketchDrivenPattern(true,false);
+        Feature pat=part.FeatureManager.FeatureSketchDrivenPattern(true,false);
         Require(pat!=null,"Sketch Driven Pattern failed");
         pat.Name="Cutout_Pattern";
         part.ClearSelection2(true);
@@ -236,12 +242,12 @@ class Cad
         Stage("Bind assembly equations and move the anchors by 1 mm");
         assembly=New("Assembly");
         Save(assembly,PathFor(".SLDASM"));
-        dynamic comp=assembly.AddComponent5(PathFor("_Panel.SLDPRT"),0,"",false,"",0d,0d,0d);
+        Component2 comp=((AssemblyDoc)assembly).AddComponent5(PathFor("_Panel.SLDPRT"),0,"",false,"",0d,0d,0d);
         Require(comp!=null,"Insert loaded panel in assembly");
         string name=comp.Name2;
         int split=name.LastIndexOf('-');
         string instance=name[..split]+"<"+name[(split+1)..]+">.Part";
-        dynamic eq=assembly.GetEquationMgr();
+        EquationMgr eq=assembly.GetEquationMgr();
         foreach(var d in drivers)
         {
             string variable=$"\"{d.Key}\"";
@@ -257,7 +263,7 @@ class Cad
         assembly.ForceRebuild3(false);
         foreach(var d in drivers)
         {
-            dynamic dim=part.Parameter(d.Dim);
+            Dimension dim=(Dimension)part.Parameter(d.Dim);
             double expected=d.Target-(d.Key=="P1X"?60:d.Key=="P1Y"?40:0);
             Require(dim!=null && Near(dim.SystemValue*1000,expected),"Assembly drive failed: "+d.Dim);
         }
@@ -272,14 +278,14 @@ class Cad
     {
         drawing.ForceRebuild3(false);
         visible.Clear();
-        Array comps=front.GetVisibleComponents();
+        Array comps=(Array)front.GetVisibleComponents();
         Require(comps!=null && comps.Length==1,"Expected a single panel view.");
-        int edgeType=Code("swViewEntityType_e","swViewEntityType_Edge");
-        foreach(dynamic edge in (Array)front.GetVisibleEntities2(comps.GetValue(0),edgeType))
+        int edgeType=(int)swViewEntityType_e.swViewEntityType_Edge;
+        foreach(Edge edge in (Array)front.GetVisibleEntities2((Component2)comps.GetValue(0),edgeType))
         {
-            dynamic a=edge.GetStartVertex(), b=edge.GetEndVertex();
+            Vertex a=(Vertex)edge.GetStartVertex(), b=(Vertex)edge.GetEndVertex();
             if(a==null || b==null) continue;
-            double[] p=a.GetPoint(),q=b.GetPoint();
+            double[] p=(double[])a.GetPoint(),q=(double[])b.GetPoint();
             visible.Add(new Segment((object)edge,new(p[0]*1000,p[1]*1000),new(q[0]*1000,q[1]*1000)));
         }
         Console.WriteLine("Visible straight profile edges: "+visible.Count);
@@ -295,20 +301,20 @@ class Cad
     }
     Pt Sheet(double x,double y)
     {
-        dynamic p=sw.GetMathUtility().CreatePoint(new double[]{x/1000,y/1000,0});
-        double[] a=p.MultiplyTransform(front.ModelToViewTransform).ArrayData;
+        MathPoint p=(MathPoint)((MathUtility)sw.GetMathUtility()).CreatePoint(new double[]{x/1000,y/1000,0});
+        double[] a=(double[])((MathPoint)p.MultiplyTransform(front.ModelToViewTransform)).ArrayData;
         return new Pt(a[0],a[1]);
     }
     double sheetW,sheetH,first,gap;
     void MakeDrawing()
     {
         drawing=New("Drawing");
-        dynamic sheet=drawing.GetCurrentSheet();
+        Sheet sheet=(Sheet)((DrawingDoc)drawing).GetCurrentSheet();
         double w=0,h=0;
         sheet.GetSize(ref w,ref h);
         sheetW=w;sheetH=h;
         Require(w>=.39 && h>=.27,"Use an A3 landscape or larger blank default drawing.");
-        front=drawing.CreateDrawViewFromModelView3(PathFor("_Panel.SLDPRT"),"*Front",w/2,h/2,0d);
+        front=((DrawingDoc)drawing).CreateDrawViewFromModelView3(PathFor("_Panel.SLDPRT"),"*Front",w/2,h/2,0d);
         Require(front!=null,"Create Front view");
         front.UseSheetScale=0;
         front.ScaleDecimal=Math.Min((w-.15)/1.1,(h-.16)/.5);
@@ -316,18 +322,18 @@ class Cad
         front.Position=new double[]{w/2,h/2};
         ReadEdges();
     }
-    List<(object display,double mm)> made=new();
+    List<(DisplayDimension display,double mm)> made=new();
     void Add(bool horizontal,object a,object b,double x,double y,double mm)
     {
         Require(x>0 && y>0 && x<sheetW && y<sheetH,"Dimension outside sheet");
         drawing.ClearSelection2(true);
         Require(front.SelectEntity(a,false) && front.SelectEntity(b,true),"Select drawing edges");
-        dynamic dd=horizontal?drawing.AddHorizontalDimension2(x,y,0d):drawing.AddVerticalDimension2(x,y,0d);
+        DisplayDimension dd=horizontal?(DisplayDimension)drawing.AddHorizontalDimension2(x,y,0d):(DisplayDimension)drawing.AddVerticalDimension2(x,y,0d);
         if(dd==null)
         {
             drawing.ClearSelection2(true);
             Require(front.SelectEntity(a,false) && front.SelectEntity(b,true),"Reselect parallel edges");
-            dd=drawing.AddDimension2(x,y,0d);
+            dd=(DisplayDimension)drawing.AddDimension2(x,y,0d);
         }
         Require(dd!=null,"Cannot dimension "+mm+" mm");
         made.Add((dd,mm));
@@ -339,8 +345,8 @@ class Cad
         drawing.ForceRebuild3(false);
         foreach(var (item,mm) in made)
         {
-            dynamic dd=item;
-            Require(!dd.GetAnnotation().IsDangling() && Near(Math.Abs(dd.GetDimension2(0).SystemValue)*1000,mm),
+            DisplayDimension dd=item;
+            Require(!((Annotation)dd.GetAnnotation()).IsDangling() && Near(Math.Abs(dd.GetDimension2(0).SystemValue)*1000,mm),
                 "Dangling or incorrect dimension, expected "+mm+" mm.");
         }
     }
@@ -368,25 +374,25 @@ class Cad
         first=offset/1000;gap=spacing/1000;
         Directory.CreateDirectory(root);
         Console.WriteLine(root);
-        string install=Environment.GetEnvironmentVariable("SwDir")??@"C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS";
-        constants=Assembly.LoadFrom(Path.Combine(install,"SolidWorks.Interop.swconst.dll"));
-        sw=Activator.CreateInstance(Type.GetTypeFromProgID("SldWorks.Application",true));
+        Stage("Start SOLIDWORKS using typed interop");
+        sw=(SldWorks)Activator.CreateInstance(Type.GetTypeFromProgID("SldWorks.Application",true));
         sw.Visible=true;
-        int toggle=Code("swUserPreferenceToggle_e","swInputDimValOnCreate");
+        Stage("Connected to SOLIDWORKS "+sw.RevisionNumber());
+        int toggle=(int)swUserPreferenceToggle_e.swInputDimValOnCreate;
         bool previous=sw.GetUserPreferenceToggle(toggle);
         try
         {
             sw.SetUserPreferenceToggle(toggle,false);
             Stage("Make 1100 x 500 x 2 mm blank");
             part=New("Part");
-            plane=part.FirstFeature();
-            while(plane!=null && plane.GetTypeName2()!="RefPlane") plane=plane.GetNextFeature();
+            plane=(Feature)part.FirstFeature();
+            while(plane!=null && plane.GetTypeName2()!="RefPlane") plane=(Feature)plane.GetNextFeature();
             Require(plane!=null,"Missing front plane");
             sk=part.SketchManager;
             BeginSketch();
             sk.CreateCornerRectangle(0d,0d,0d,1.1,.5,0d);
             part.ClearSelection2(true);
-            dynamic boss=part.FeatureManager.FeatureExtrusion2(true,false,false,0,0,.002,0d,
+            Feature boss=part.FeatureManager.FeatureExtrusion2(true,false,false,0,0,.002,0d,
                 false,false,false,false,0d,0d,false,false,false,false,true,true,true,0,0d,false);
             Require(boss!=null,"Blank extrusion failed");
             Layout(points);
@@ -412,10 +418,10 @@ class Cad
                 CheckDimensions();
                 Stage("Add nearest-edge dimensions and quantity");
                 for(int i=1;i<boxes.Length;i++) Dimension(boxes[i],i);
-                int prefix=Code("swDimensionTextParts_e","swDimensionTextPrefix");
+                int prefix=(int)swDimensionTextParts_e.swDimensionTextPrefix;
                 for(int i=0;i<2;i++)
                 {
-                    dynamic dd=made[i].display;
+                    DisplayDimension dd=made[i].display;
                     dd.SetText(prefix,points.Length+"X ");
                     Require(((string)dd.GetText(prefix)).Trim()==points.Length+"X","Quantity prefix");
                 }
