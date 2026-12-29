@@ -37,3 +37,9 @@ The POC applies ANSI presentation and millimetres to the generated drawing only.
 The review note reserves the top of the sheet. PASS covers geometry and annotation checks only. Do not release the drawing. Confirm the template general tolerance block, cutout size limits, X/Y location limits, functional references and inspection requirements before production. The code rejects unexpected explicit dimension tolerances but cannot interpret an existing title block.
 
 If positional or profile control is needed, define the controlled feature, functional datum references, zone, tolerance and any material condition first. Use corresponding basic dimensions for the controlled locations and remove any competing ± control for the same requirement. Never infer a datum scheme from the nearest edge or copy example tolerance values.
+
+## Local dimension placement
+
+The seed size labels sit by the first opening. Each clearance uses the same nearest panel edge as before. The requested text anchor is at most 12 mm along the measured span from the cutout on paper, or at the midpoint for short spans. The perpendicular offset starts at FirstOffset and increases by LaneSpacing only when needed. Both sides are considered. The planner accounts for future openings before creating the seed drawing. It can revise earlier choices and stops if it cannot find a layout within its search budget.
+
+The planner estimates aligned label sizes and checks dimension lines, openings, margins and neighbouring labels. Review the rendered text, arrows, extension lines and border in SOLIDWORKS. Template fonts, horizontal text overrides and automatic adjustments can change actual clearances. The log reports requested sheet positions in mm.

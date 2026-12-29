@@ -77,11 +77,14 @@ static class Plan
                 foreach(var (inset,pitch) in new[]{(.010,.007),(.020,.012)})
                 {
                     var fit=FitSheet(w,h,count,inset,pitch);
+                    Placement.Test(test.Take(count).ToArray(),w,h,inset,pitch);
                     double dx=W*fit.Scale/2000, dy=H*fit.Scale/2000;
                     double outer=inset+(count-1)*pitch;
                     Require(fit.X-dx-outer>.015 && fit.Y-dy-outer>.044 &&
                             fit.X+dx+inset<w-.015 && fit.Y+dy+inset<h-.031,"Sheet clearance");
                 }
+                Placement.Test(Validate([new(250,130),new(380,130),new(250,220),new(380,220)]),.420,.297,.010,.007);
+                Console.WriteLine("PASS local placement including close-spaced grid");
                 Console.WriteLine("PASS 40 sheet fits including A4 portrait, A4 landscape and Letter");
                 Console.WriteLine("PASS nearest edges, ties, bounds and interference");
                 return 0;
@@ -398,9 +401,12 @@ class Cad
             dd=(DisplayDimension)drawing.AddDimension2(x,y,0d);
         }
         Require(dd!=null,"Cannot dimension "+mm+" mm");
+        dd.CenterText=false;
+        var annotation=(Annotation)dd.GetAnnotation();
+        Require(annotation.SetPosition2(x,y,0d),$"SOLIDWORKS could not place {mm} mm dimension");
         made.Add((dd,mm));
         drawing.ClearSelection2(true);
-        Console.WriteLine($"Added {(horizontal?"X":"Y")} {mm} mm");
+        Console.WriteLine($"Added {(horizontal?"X":"Y")} {mm} mm at sheet ({x*1000:F1}, {y*1000:F1}) mm");
     }
     void CheckDimensions()
     {
@@ -415,24 +421,37 @@ class Cad
                 "Dangling or incorrect dimension, expected "+mm+" mm.");
         }
     }
+    Placement placement;
+    void PlanDimensions(Box[] boxes)
+    {
+        Box Project(Box b)
+        {
+            Pt a=Sheet(b.L,b.B), z=Sheet(b.R,b.T);
+            Require(z.X>a.X && z.Y>a.Y,"Expected unrotated Front view");
+            return new(a.X,a.Y,z.X,z.Y);
+        }
+        // Reserve space for future instances before dimensioning the seed.
+        placement=new Placement(Project(new(0,0,W,H)),boxes.Select(Project).ToArray(),
+            sheetW,sheetH,first,gap);
+        placement.Arrange(boxes);
+    }
+
     void Dimension(Box b,int index)
     {
         var panel=new Box(0,0,W,H);
         var l=Edge(b,true,true);var r=Edge(b,true,false);
         var bot=Edge(b,false,true);var top=Edge(b,false,false);
-        Pt origin=Sheet(0,0),end=Sheet(W,H),a=Sheet(b.L,b.B),z=Sheet(b.R,b.T);
-        Require(end.X>origin.X && end.Y>origin.Y,"Expected unrotated Front view");
         if(index==0)
         {
-            Add(true,l,r,(a.X+z.X)/2,end.Y+first,120);
-            Add(false,bot,top,end.X+first,(a.Y+z.Y)/2,80);
+            var width=placement.At(0,true,true);
+            var height=placement.At(0,false,true);
+            Add(true,l,r,width.X,width.Y,120);
+            Add(false,bot,top,height.X,height.Y,80);
         }
-        // Put X offsets below and Y offsets left, one sheet-space lane per instance.
-        double lane=first+index*gap;
-        Add(true,Edge(panel,true,b.Left),b.Left?l:r,
-            b.Left?(origin.X+a.X)/2:(end.X+z.X)/2,origin.Y-lane,b.GapX);
-        Add(false,Edge(panel,false,b.Bottom),b.Bottom?bot:top,
-            origin.X-lane,b.Bottom?(origin.Y+a.Y)/2:(end.Y+z.Y)/2,b.GapY);
+        var dx=placement.At(index,true,false);
+        var dy=placement.At(index,false,false);
+        Add(true,Edge(panel,true,b.Left),b.Left?l:r,dx.X,dx.Y,b.GapX);
+        Add(false,Edge(panel,false,b.Bottom),b.Bottom?bot:top,dy.X,dy.Y,b.GapY);
     }
     public void Run(Pt[] points,Box[] boxes,double offset,double spacing)
     {
@@ -468,6 +487,7 @@ class Cad
             Drive();
             Stage("Create and check the four seed drawing dimensions");
             MakeDrawing(points.Length);
+            PlanDimensions(boxes);
             Dimension(boxes[0],0);
             CheckDimensions();
             Save(drawing,PathFor("_Panel.SLDDRW"));
