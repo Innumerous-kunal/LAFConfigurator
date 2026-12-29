@@ -67,17 +67,54 @@ static class Plan
         }
         return Place(0)?placed:null;
     }
+    // GetLineInfo can describe one straight cut with several separate strokes.
+    // Each stroke supplies two XYZ triples. Preserve their order and end gaps.
+    public static double CutPosition(double[] points,bool vertical)
+    {
+        Check(points is {Length:>=6} && points.Length%6==0 && points.All(double.IsFinite),
+            "Expected pairs of finite XYZ endpoints from GetLineInfo");
+        int axis=vertical?0:1;
+        double value=points[axis];
+        for(int i=axis+3;i<points.Length;i+=3)
+            Check(Math.Abs(points[i]-value)<1e-6,"Expected collinear section strokes on the selected axis");
+        return value;
+    }
     public static double[] Shift(double[] original,bool vertical,double amount)
     {
-        Check(original.Length==6,"Expected one straight segment");
+        CutPosition(original,vertical);
         var a=(double[])original.Clone();
-        int axis=vertical?0:1;
-        Check(Math.Abs(a[axis]-a[axis+3])<1e-6,"Unexpected line orientation");
-        a[axis]+=amount;a[axis+3]+=amount;
+        for(int i=vertical?0:1;i<a.Length;i+=3) a[i]+=amount;
         return a;
+    }
+    static void StrokeTests()
+    {
+        // Captured SOLIDWORKS output, in metres.
+        foreach(var (x,target) in new[]{(.06999999999999995,.090),(.19000000000000006,.215),(.32000000000000006,.300)})
+            Test([x,.02118856419696269,0,x,-.010955936493327267,0,x,.23095593649332735,0,x,.19879536355269212,0],true,target);
+        double y=.17500000000000004;
+        Test([.02118856419696269,y,0,-.010955936493327156,y,0,.510955936493327,y,0,.4787953635526919,y,0],false,.160);
+        Test([1,0,2,1,1,3,1,1,3,1,2,5,1,2,5,1,3,6],true,2);
+        foreach(double[] bad in new double[][]{[],[1,2,3],[1,0,0,1,1,0,1,1,0,2,2,0],[1,0,0,1,1,double.NaN]})
+        {
+            try { CutPosition(bad,true); }
+            catch(InvalidOperationException) {continue;}
+            throw new Exception("Invalid stroke array accepted");
+        }
+        Console.WriteLine("PASS four captured cuts, three strokes, invalid inputs and unchanged transverse/Z coordinates");
+        static void Test(double[] original,bool vertical,double target)
+        {
+            var before=(double[])original.Clone();
+            int axis=vertical?0:1;
+            var shifted=Shift(original,vertical,target-original[axis]);
+            Check(original.SequenceEqual(before)&&shifted.Length==before.Length,"Original stroke data changed");
+            for(int i=0;i<before.Length;i++)
+                Check(i%3==axis?Math.Abs(shifted[i]-target)<1e-10:shifted[i]==before[i],"Bad endpoint "+i);
+            Check(Math.Abs(CutPosition(shifted,vertical)-target)<1e-10,"Bad readback");
+        }
     }
     static void Tests()
     {
+        StrokeTests();
         for(int i=0;i<16;i++)
         {
             var rules=Rules(Convert.ToString(i,2).PadLeft(4,'0'));

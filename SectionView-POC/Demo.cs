@@ -248,6 +248,7 @@ class Demo
                 continue;
             }
             var a=(double[])cut.GetLineInfo();
+            double current=CutPosition(a,r.Vertical);
             var p=anchors[r.Id];
             double target=r.Vertical?p.X:p.Y;
             int axis=r.Vertical?0:1;
@@ -256,10 +257,11 @@ class Demo
             var origin=(MathPoint)((MathUtility)sw.GetMathUtility()).CreatePoint(new double[3]);
             double zero=((double[])((MathPoint)origin.MultiplyTransform(main.ModelToViewTransform)).ArrayData)[axis];
             var frames=new (double factor,double offset)[]{(1,0),(scale,zero),(scale,zero-fixedPosition[axis]),(1,(zero-fixedPosition[axis])/scale)};
-            var frame=frames.MinBy(t=>Math.Abs(t.factor*start+t.offset-a[axis]));
-            Check(Math.Abs(frame.factor*start+frame.offset-a[axis])<1e-5,"Cannot identify line coordinates for "+r.Id);
+            var frame=frames.MinBy(t=>Math.Abs(t.factor*start+t.offset-current));
+            Check(Math.Abs(frame.factor*start+frame.offset-current)<1e-5,"Cannot identify line coordinates for "+r.Id);
             expected[r.Id]=target*frame.factor+frame.offset;
-            double delta=expected[r.Id]-a[axis];
+            double delta=expected[r.Id]-current;
+            Console.WriteLine($"Moving {r.Id}: {a.Length/6} stroke(s), {current*1000:F3} -> {expected[r.Id]*1000:F3} mm");
             if(Math.Abs(delta)>1e-8) Check(cut.SetLineInfo(Shift(a,r.Vertical,delta)),"Move line "+r.Id);
         }
         drawing.EditRebuild3();
@@ -304,8 +306,8 @@ class Demo
             if(!r.Show){Check(!off.Visible&&c.Layer==hidden,"Unused line "+r.Id);continue;}
             Check(c.GetLabel()==Label(occupied.Count),"Label "+r.Id);
             double[] a=(double[])c.GetLineInfo();
-            int axis=r.Vertical?0:1;
-            Check(Math.Abs(a[axis]-expected[r.Id])<1e-5&&Math.Abs(a[axis+3]-expected[r.Id])<1e-5,"Section missed anchor "+r.Id);
+            double actual=CutPosition(a,r.Vertical);
+            Check(Math.Abs(actual-expected[r.Id])<1e-5,$"{r.Id} section missed anchor: {actual*1000:F3} vs {expected[r.Id]*1000:F3} mm");
             var b=Bounds(v);
             Check(b.X>=space.X&&b.Y>=space.Y&&b.Right<=space.Right&&b.Top<=space.Top&&!occupied.Any(b.Hits),"Review placement "+r.Id);
             occupied.Add(b);
