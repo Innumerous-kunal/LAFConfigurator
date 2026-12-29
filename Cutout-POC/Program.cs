@@ -43,7 +43,7 @@ static class Plan
     {
         double outer=first+(count-1)*gap;
         double left=.016+outer, bottom=.045+outer;
-        double right=.016+first, top=.016+first;
+        double right=.016+first, top=.032+first;
         double availableX=width-left-right, availableY=height-bottom-top;
         double scale=Math.Min(availableX/(W/1000),availableY/(H/1000));
         Require(double.IsFinite(scale) && scale>0,
@@ -80,7 +80,7 @@ static class Plan
                     double dx=W*fit.Scale/2000, dy=H*fit.Scale/2000;
                     double outer=inset+(count-1)*pitch;
                     Require(fit.X-dx-outer>.015 && fit.Y-dy-outer>.044 &&
-                            fit.X+dx+inset<w-.015 && fit.Y+dy+inset<h-.015,"Sheet clearance");
+                            fit.X+dx+inset<w-.015 && fit.Y+dy+inset<h-.031,"Sheet clearance");
                 }
                 Console.WriteLine("PASS 40 sheet fits including A4 portrait, A4 landscape and Letter");
                 Console.WriteLine("PASS nearest edges, ties, bounds and interference");
@@ -333,9 +333,41 @@ class Cad
         return new Pt(a[0],a[1]);
     }
     double sheetW,sheetH,first,gap;
+    // ANSI selects a presentation style only. No numerical GD&T limits are
+    // implied by the reference handout or by these document preferences.
+    void ConfigureDrawing()
+    {
+        Stage("Set drawing style and units for cutout review");
+        void Apply(swUserPreferenceIntegerValue_e setting,int value)
+        {
+            int option=(int)swUserPreferenceOption_e.swDetailingNoOptionSpecified;
+            var ext=drawing.Extension;
+            if(ext.GetUserPreferenceInteger((int)setting,option)!=value)
+                ext.SetUserPreferenceInteger((int)setting,option,value);
+            Require(ext.GetUserPreferenceInteger((int)setting,option)==value,
+                $"Cannot apply {setting} on the generated drawing.");
+        }
+        Apply(swUserPreferenceIntegerValue_e.swDetailingDimensionStandard,
+            (int)swDetailingStandard_e.swDetailingStandardANSI);
+        Apply(swUserPreferenceIntegerValue_e.swUnitsLinear,(int)swLengthUnit_e.swMM);
+    }
+
+    void MarkForReview()
+    {
+        drawing.ClearSelection2(true);
+        const string text="CUTOUT POC - NOT FOR MANUFACTURE\nDIMENSIONS IN mm - TOLERANCES PENDING";
+        Note note=(Note)drawing.InsertNote(text);
+        Require(note!=null,"Cannot add the tolerance review note.");
+        var annotation=(Annotation)note.GetAnnotation();
+        Require(annotation!=null && annotation.SetPosition2(.016,sheetH-.012,0d),
+            "Cannot place the tolerance review note.");
+        drawing.ClearSelection2(true);
+    }
+
     void MakeDrawing(int count)
     {
         drawing=New("Drawing");
+        ConfigureDrawing();
         Sheet sheet=(Sheet)((DrawingDoc)drawing).GetCurrentSheet();
         double w=0,h=0;
         int paper=sheet.GetSize(ref w,ref h);
@@ -343,6 +375,7 @@ class Cad
         sheetW=w;sheetH=h;
         var fit=FitSheet(w,h,count,first,gap);
         Console.WriteLine($"Front view 1:{1/fit.Scale:F3} at {fit.X*1000:F1}, {fit.Y*1000:F1} mm");
+        MarkForReview();
         front=((DrawingDoc)drawing).CreateDrawViewFromModelView3(PathFor("_Panel.SLDPRT"),"*Front",fit.X,fit.Y,0d);
         Require(front!=null,"Create Front view");
         front.UseSheetScale=0;
@@ -375,6 +408,9 @@ class Cad
         foreach(var (item,mm) in made)
         {
             DisplayDimension dd=item;
+            // A boxed basic location would need a corresponding geometric control.
+            Require(dd.GetDimension2(0).Tolerance.Type==(int)swTolType_e.swTolNONE,
+                $"Unexpected explicit tolerance on {mm} mm. Review the template.");
             Require(!((Annotation)dd.GetAnnotation()).IsDangling() && Near(Math.Abs(dd.GetDimension2(0).SystemValue)*1000,mm),
                 "Dangling or incorrect dimension, expected "+mm+" mm.");
         }
@@ -461,7 +497,7 @@ class Cad
             drawing.ViewZoomtofit2();
             Save(drawing,PathFor("_Panel.SLDDRW"));
             CheckDimensions();
-            Console.WriteLine($"PASS {points.Length} cutouts, {made.Count} dimensions. Inspect sheet spacing before use.");
+            Console.WriteLine($"PASS {points.Length} cutouts, {made.Count} dimensions. Geometry checks only. Tolerances pending engineering review.");
         }
         finally {sw.SetUserPreferenceToggle(toggle,previous);}
     }

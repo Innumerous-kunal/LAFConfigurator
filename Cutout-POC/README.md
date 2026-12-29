@@ -27,3 +27,13 @@ The test generates a fresh example of Smart Dimensions on the seed. It does not 
 ## Layout tests without CAD
 
 From this directory run `dotnet run -- --test` and `dotnet run -- 4 --plan`. These checks exercise input validation and nearest-edge calculations only. The project requires both interop DLLs at build time. CAD calls use typed SOLIDWORKS interfaces. Look for "Connected to SOLIDWORKS" with the revision in LastRun.log to verify startup on Windows.
+
+## Dimensioning and tolerancing
+
+The project reference is ASME Y14.5M-1994 as discussed in the supplied [Applied Geometrics training handout](https://members.marticonet.sk/jkuba/normy/ASME_Geometry_Dimension%20and%20Tolerances_Handouts.pdf) (especially pages 10–12). This presentation covers selected GD&T topics. Its worked examples do not establish tolerances for this panel.
+
+The POC applies ANSI presentation and millimetres to the generated drawing only. The two cutout sizes carry a quantity prefix for repeated cuts. Each cutout is located from the nearest panel edges using ordinary linear dimensions. These edges are measurement origins only. They have no assigned datum letters.
+
+The review note reserves the top of the sheet. PASS covers geometry and annotation checks only. Do not release the drawing. Confirm the template general tolerance block, cutout size limits, X/Y location limits, functional references and inspection requirements before production. The code rejects unexpected explicit dimension tolerances but cannot interpret an existing title block.
+
+If positional or profile control is needed, define the controlled feature, functional datum references, zone, tolerance and any material condition first. Use corresponding basic dimensions for the controlled locations and remove any competing ± control for the same requirement. Never infer a datum scheme from the nearest edge or copy example tolerance values.
