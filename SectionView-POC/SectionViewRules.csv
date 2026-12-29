@@ -1,0 +1,5 @@
+ID,Axis,MasterX_mm,MasterY_mm,OrderX_mm,OrderY_mm,Include
+Boss,V,70,60,90,65,YES
+Block,V,190,70,215,85,NO
+Bush,V,320,145,300,140,YES
+Bracket,H,425,175,410,160,YES
