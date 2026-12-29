@@ -1,0 +1,29 @@
+# Assembly-driven cutouts and drawing dimensions
+
+Standalone C# experiment on the LAF reuse test branch. No PDM, Excel installation, configurator build or existing CAD files required.
+
+## Run on Windows
+
+1. Use x64 .NET SDK 10 or 11 and desktop SOLIDWORKS. Save unrelated work first. Set blank default part and assembly templates and a blank landscape A3 or larger drawing template with no predefined views. Use millimetres. If the install is elsewhere, set SwDir to the folder containing SolidWorks.Interop.swconst.dll.
+2. Double-click RunDemo.cmd. Enter 1 through 4. Enter alone chooses four. Watch SOLIDWORKS for any template prompts.
+3. Inspect the new files under %LOCALAPPDATA%\LAF-Cutouts\Run_... and LastRun.log next to the launcher. A STOP means partial output. Only a final PASS indicates the CAD checks completed. A new run starts in a fresh directory.
+4. For the three-cutout scenario, open the drawing and check 3X on both size dimensions and eight dimensions total. The first four dimensions are created and saved before adding the pattern. The other four are the position dimensions for cutouts 2 and 3. At four cutouts expect ten dimensions.
+
+| ID | Centre (mm) | X clearance | Y clearance |
+|---|---|---|---|
+| 1 | 150, 120 | Left 90 | Bottom 80 |
+| 2 | 400, 120 | Left 340 | Bottom 80 |
+| 3 | 650, 120 | Right 390 | Bottom 80 |
+| 4 | 950, 350 | Right 90 | Top 110 |
+
+Edit Layout.csv with Excel to change the first N centre coordinates. Keep the header, sequential IDs, comma separator and decimal point. DrawingRules.csv controls first offset and spacing on paper. The panel is 1100 × 500 × 2 mm and each through cut is 120 × 80 mm. Left and bottom win ties. A single cut has no pattern or quantity prefix.
+
+## How to check the links
+
+In the assembly, inspect P1X, P1Y etc. The layout has one construction line per position. The seed uses its lower-left corner, so its two equation targets subtract half the cut size. Other endpoints drive centroid placement points in a separate sketch. All positions start 1 mm off target to test assembly control. The drawing uses projected edges and checks numeric values and dangling annotations. In a disposable four-cutout run change P4X from 950 to 940 mm and rebuild assembly, part and drawing. The right gap should change from 90 to 100 mm. Keep the assembly open while testing.
+
+The test generates a fresh example of Smart Dimensions on the seed. It does not edit a supplied master, remove equations or reconcile previous runs. If a centre crosses the panel midpoint in a later manual edit, rerun the demo to choose a new datum. Review overlaps, extension lines and title block clearance manually. No automatic collision solver or manufacturing release is included.
+
+## Layout tests without CAD
+
+From this directory run `dotnet run -- --test` and `dotnet run -- 4 --plan`. These checks exercise input validation and nearest-edge calculations only. CAD calls use late-bound COM and require the Windows run for verification.
