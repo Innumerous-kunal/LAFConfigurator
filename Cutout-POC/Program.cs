@@ -36,6 +36,21 @@ static class Plan
         return boxes;
     }
 
+    // All drawing-space distances are metres. Leave room for the outermost
+    // dimension on each side and a clear band at the bottom for the sheet format.
+    public static (double X,double Y,double Scale) FitSheet(
+        double width,double height,int count,double first,double gap)
+    {
+        double outer=first+(count-1)*gap;
+        double left=.016+outer, bottom=.045+outer;
+        double right=.016+first, top=.016+first;
+        double availableX=width-left-right, availableY=height-bottom-top;
+        double scale=Math.Min(availableX/(W/1000),availableY/(H/1000));
+        Require(double.IsFinite(scale) && scale>0,
+            $"No view space after dimension margins on {width*1000:F1} x {height*1000:F1} mm sheet.");
+        return (left+availableX/2,bottom+availableY/2,scale);
+    }
+
     [STAThread]
     public static int Main(string[] args)
     {
@@ -57,6 +72,17 @@ static class Plan
                     catch(InvalidOperationException) {continue;}
                     throw new Exception("Invalid layout accepted.");
                 }
+                foreach(var (w,h) in new[]{(.297,.210),(.210,.297),(.2794,.2159),(.420,.297),(.594,.420)})
+                foreach(int count in new[]{1,2,3,4})
+                foreach(var (inset,pitch) in new[]{(.010,.007),(.020,.012)})
+                {
+                    var fit=FitSheet(w,h,count,inset,pitch);
+                    double dx=W*fit.Scale/2000, dy=H*fit.Scale/2000;
+                    double outer=inset+(count-1)*pitch;
+                    Require(fit.X-dx-outer>.015 && fit.Y-dy-outer>.044 &&
+                            fit.X+dx+inset<w-.015 && fit.Y+dy+inset<h-.015,"Sheet clearance");
+                }
+                Console.WriteLine("PASS 40 sheet fits including A4 portrait, A4 landscape and Letter");
                 Console.WriteLine("PASS nearest edges, ties, bounds and interference");
                 return 0;
             }
@@ -100,7 +126,8 @@ class Cad
     {
         var t=(string)sw.GetUserPreferenceStringValue((int)Enum.Parse<swUserPreferenceStringValue_e>("swDefaultTemplate"+kind));
         Require(File.Exists(t),"Set a default blank "+kind+" template in SOLIDWORKS.");
-        ModelDoc2 doc=(ModelDoc2)sw.NewDocument(t,0,0d,0d);
+        int paper=kind=="Drawing" ? (int)swDwgPaperSizes_e.swDwgPaperA3size : 0;
+        ModelDoc2 doc=(ModelDoc2)sw.NewDocument(t,paper,0d,0d);
         Require(doc!=null,"Cannot create "+kind);
         return doc;
     }
@@ -306,20 +333,22 @@ class Cad
         return new Pt(a[0],a[1]);
     }
     double sheetW,sheetH,first,gap;
-    void MakeDrawing()
+    void MakeDrawing(int count)
     {
         drawing=New("Drawing");
         Sheet sheet=(Sheet)((DrawingDoc)drawing).GetCurrentSheet();
         double w=0,h=0;
-        sheet.GetSize(ref w,ref h);
+        int paper=sheet.GetSize(ref w,ref h);
+        Console.WriteLine($"Sheet {sheet.GetName()}: {w*1000:F1} x {h*1000:F1} mm (paper {paper})");
         sheetW=w;sheetH=h;
-        Require(w>=.39 && h>=.27,"Use an A3 landscape or larger blank default drawing.");
-        front=((DrawingDoc)drawing).CreateDrawViewFromModelView3(PathFor("_Panel.SLDPRT"),"*Front",w/2,h/2,0d);
+        var fit=FitSheet(w,h,count,first,gap);
+        Console.WriteLine($"Front view 1:{1/fit.Scale:F3} at {fit.X*1000:F1}, {fit.Y*1000:F1} mm");
+        front=((DrawingDoc)drawing).CreateDrawViewFromModelView3(PathFor("_Panel.SLDPRT"),"*Front",fit.X,fit.Y,0d);
         Require(front!=null,"Create Front view");
         front.UseSheetScale=0;
-        front.ScaleDecimal=Math.Min((w-.15)/1.1,(h-.16)/.5);
+        front.ScaleDecimal=fit.Scale;
         drawing.ForceRebuild3(false);
-        front.Position=new double[]{w/2,h/2};
+        front.Position=new double[]{fit.X,fit.Y};
         ReadEdges();
     }
     List<(DisplayDimension display,double mm)> made=new();
@@ -402,7 +431,7 @@ class Cad
             Save(part,PathFor("_Panel.SLDPRT"));
             Drive();
             Stage("Create and check the four seed drawing dimensions");
-            MakeDrawing();
+            MakeDrawing(points.Length);
             Dimension(boxes[0],0);
             CheckDimensions();
             Save(drawing,PathFor("_Panel.SLDDRW"));

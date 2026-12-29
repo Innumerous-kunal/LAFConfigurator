@@ -4,7 +4,7 @@ Standalone C# experiment on the LAF reuse test branch. No PDM, Excel installatio
 
 ## Run on Windows
 
-1. Use x64 .NET SDK 10 or 11 and desktop SOLIDWORKS. Save unrelated work first. Set blank default part and assembly templates and a blank landscape A3 or larger drawing template with no predefined views. Use millimetres. If the install is elsewhere, set SwDir to the folder containing both SolidWorks.Interop.sldworks.dll and SolidWorks.Interop.swconst.dll.
+1. Use x64 .NET SDK 10 or 11 and desktop SOLIDWORKS. Save unrelated work first. Set blank default part and assembly templates and a blank drawing template with no predefined views. The demo requests A3 for its new drawing and fits the view to the actual sheet size, including A4 and Letter. It leaves 45 mm below the lowest dimension for the sheet format. The original template is unchanged. Use millimetres. If the install is elsewhere, set SwDir to the folder containing both SolidWorks.Interop.sldworks.dll and SolidWorks.Interop.swconst.dll.
 2. Double-click RunDemo.cmd. Enter 1 through 4. Enter alone chooses four. Watch SOLIDWORKS for any template prompts.
 3. Inspect the new files under %LOCALAPPDATA%\LAF-Cutouts\Run_... and LastRun.log next to the launcher. A STOP means partial output. Only a final PASS indicates the CAD checks completed. A new run starts in a fresh directory.
 4. For the three-cutout scenario, open the drawing and check 3X on both size dimensions and eight dimensions total. The first four dimensions are created and saved before adding the pattern. The other four are the position dimensions for cutouts 2 and 3. At four cutouts expect ten dimensions.
