@@ -17,7 +17,7 @@ In the local trial folder, Configurations holds one JSON per assembly, Generated
 
 ## CAD assumptions
 
-Master.Folder in Master.cs sets the source location. Pack and Go starts from the read-only VLAF_Skeleton.SLDASM and must include VLAF_Skeleton.SLDDRW. The trial does not use VLAF500.SLDDRW. Component basenames are retained to preserve equation references. Keep unrelated documents closed throughout generation and inspect one generated set at a time.
+Master.Folder in Master.cs sets the source location. The trial opens VLAF_Skeleton.SLDASM normally and runs Pack and Go with VLAF_Skeleton.SLDDRW included. It closes the master without saving and applies equation changes to the generated copy. The trial does not use VLAF500.SLDDRW. Component basenames are retained to preserve equation references. Keep unrelated documents closed throughout generation and inspect one generated set at a time.
 
 Expected assembly globals are workingwidth, workingdepth, workingheight, workingsurfaceheight (mm), airflowvelocity (FPM), airflowvolume (CFM), aircleanlinessclass (unitless). The last three use numeric values in the model's conventions. This trial assumes all seven are editable and independent. The app logs detected globals, stops on missing names or unresolved dependencies and checks equation text after reopening. Validate the mapping and drawing on the first Windows run. The trial does not perform full engineering range checks.
 

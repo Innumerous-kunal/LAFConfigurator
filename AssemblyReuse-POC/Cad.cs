@@ -14,12 +14,11 @@ class Cad(Action<string> log)
         if (!ok) throw new InvalidOperationException(message);
     }
     static bool Same(string a,string b) => string.Equals(a,b,StringComparison.OrdinalIgnoreCase);
-    ModelDoc2 Open(string path, bool readOnly=false)
+    ModelDoc2 Open(string path)
     {
         log("Opening "+path);
         int errors=0,warnings=0;
         int flags=(int)swOpenDocOptions_e.swOpenDocOptions_Silent;
-        if (readOnly) flags |= (int)swOpenDocOptions_e.swOpenDocOptions_ReadOnly;
         var type=Same(Path.GetExtension(path),".SLDASM") ? swDocumentTypes_e.swDocASSEMBLY : swDocumentTypes_e.swDocDRAWING;
         sw.SetCurrentWorkingDirectory(Path.GetDirectoryName(path));
         var doc=sw.OpenDoc6(path,(int)type,flags,"",ref errors,ref warnings);
@@ -43,7 +42,7 @@ class Cad(Action<string> log)
 
     void Pack(string source,string folder,string code)
     {
-        var assembly=Open(Master.AssemblyPath(source),true);
+        var assembly=Open(Master.AssemblyPath(source));
         CheckReferences(assembly,source);
         var pg=assembly.Extension.GetPackAndGo();
         pg.IncludeDrawings=true;
@@ -114,7 +113,7 @@ class Cad(Action<string> log)
 
     public void Build(string source,string folder,string code,Inputs input)
     {
-        log("Read-only skeleton folder "+source);
+        log("Skeleton folder "+source);
         sw=(SldWorks)Activator.CreateInstance(Type.GetTypeFromProgID("SldWorks.Application",true));
         sw.Visible=true;
         Require(sw.GetDocumentCount()==0,"Use a SOLIDWORKS session with no documents open.");
