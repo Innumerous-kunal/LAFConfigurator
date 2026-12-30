@@ -1,7 +1,6 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using Microsoft.Win32;
 
 namespace AssemblyTrial;
 
@@ -13,6 +12,7 @@ public partial class Main : Window
     public Main()
     {
         InitializeComponent();
+        SourcePath.Text=Master.Folder;
         Reset(null,null);
         foreach(var field in Fields.Append(WO)) field.TextChanged += (_,_) => ClearResults();
         Refresh(null,null);
@@ -79,19 +79,6 @@ public partial class Main : Window
         try { var scan=Inspect(); ShowHits(scan.Matches(Read()),scan.Issues.Count>0); }
         catch(Exception e) { Error(e); }
     }
-    string Archive()
-    {
-        var path=Path.Combine(db.Home,Master.Zip);
-        if(File.Exists(path)) return path;
-        var picker=new OpenFileDialog { Title="Select the original VLAF_Skeleton.zip", Filter="ZIP files|*.zip" };
-        if(picker.ShowDialog(this)!=true) throw new OperationCanceledException("Master selection cancelled.");
-        File.Copy(picker.FileName,path+".tmp",true);
-        using(var f=File.OpenRead(path+".tmp"))
-            if(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(f))!=Master.Digest)
-                throw new InvalidDataException("Please select the original VLAF_Skeleton.zip.");
-        File.Move(path+".tmp",path);
-        return path;
-    }
     async void Generate(object sender,RoutedEventArgs args)
     {
         Tabs.IsEnabled=false;
@@ -105,12 +92,12 @@ public partial class Main : Window
             if(hits.Length>0) { ShowHits(hits,scan.Issues.Count>0); return; }
             if(scan.Issues.Count>0) throw new InvalidDataException("Generation blocked. See Configuration history.\n"+scan.Issues[0]);
             if(wo.Length==0) throw new InvalidDataException("Enter a work order.");
-            var zip=Archive();
+            var source=Master.Validate(Master.Folder);
             Status.Text="Generating local assembly. Leave SOLIDWORKS idle until complete.";
             var done=new TaskCompletionSource<Outcome>(TaskCreationOptions.RunContinuationsAsynchronously);
             var worker=new Thread(()=>
             {
-                try { done.SetResult(db.Generate(input,wo,(folder,code)=>new Cad(db.Log).Build(zip,folder,code,input))); }
+                try { done.SetResult(db.Generate(input,wo,(folder,code)=>new Cad(db.Log).Build(source,folder,code,input))); }
                 catch(Exception e) { done.SetException(e); }
             });
             worker.SetApartmentState(ApartmentState.STA);

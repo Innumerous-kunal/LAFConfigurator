@@ -35,7 +35,7 @@ class Cad(Action<string> log)
         Require(pairs!=null && pairs.Length>=2 && pairs.Length%2==0,"No verifiable dependencies for "+doc.GetTitle());
         var files=pairs.Cast<string>().Where((_,i)=>i%2==1).ToArray();
         foreach (var path in files)
-            Require(File.Exists(path) && Same(Path.GetDirectoryName(Path.GetFullPath(path)),folder),
+            Require(Master.ContainsFile(folder,path),
                     "Missing or external reference in "+doc.GetTitle()+": "+path);
         if(required!=null) Require(files.Any(p=>Same(p,required)),"Drawing does not reference "+required);
         log($"Verified {files.Length} dependencies for {doc.GetTitle()}");
@@ -54,7 +54,7 @@ class Cad(Action<string> log)
         Require(pg.GetDocumentNames(out object raw),"No Pack and Go source list.");
         var paths=((Array)raw).Cast<string>().ToArray();
         foreach(var path in paths)
-            Require(Same(Path.GetDirectoryName(path),source) && File.Exists(path),"Unexpected Pack and Go source "+path);
+            Require(Master.ContainsFile(source,path),"Unexpected Pack and Go source "+path);
         // Keep component basenames for assembly-level equation references.
         var dest=paths.Select(p=>Path.Combine(folder,Same(Path.GetFileNameWithoutExtension(p),Master.Name)
             ? code+Path.GetExtension(p) : Path.GetFileName(p))).ToArray();
@@ -111,11 +111,9 @@ class Cad(Action<string> log)
         Require(ok && errors==0,"Save failed for "+doc.GetTitle());
     }
 
-    public void Build(string archive,string folder,string code,Inputs input)
+    public void Build(string source,string folder,string code,Inputs input)
     {
-        string source=Path.Combine(Path.GetTempPath(),"VLAF-"+Guid.NewGuid().ToString("N"));
-        Master.Extract(archive,source);
-        log("Working master "+source);
+        log("Read-only skeleton folder "+source);
         sw=(SldWorks)Activator.CreateInstance(Type.GetTypeFromProgID("SldWorks.Application",true));
         sw.Visible=true;
         Require(sw.GetDocumentCount()==0,"Use a SOLIDWORKS session with no documents open.");
@@ -143,7 +141,6 @@ class Cad(Action<string> log)
         finally
         {
             sw.SetCurrentWorkingDirectory(previous);
-            if(sw.GetDocumentCount()==0) Directory.Delete(source,true);
         }
     }
 }

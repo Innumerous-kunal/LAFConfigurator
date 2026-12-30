@@ -31,6 +31,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
      <StackPanel Margin="24,18">
       <TextBlock FontSize="19" FontWeight="SemiBold">VLAF skeleton</TextBlock>
+      <TextBlock x:Name="SourcePath" FontSize="13" Margin="0,4,0,0" Foreground="#425C78"/>
       <TextBlock Margin="0,5,0,16">Generate checks the seven engineering inputs first. Work order is for tracking only.</TextBlock>
       <UniformGrid Columns="2">
        <StackPanel><TextBlock>Work order</TextBlock><TextBox x:Name="WO"/></StackPanel>

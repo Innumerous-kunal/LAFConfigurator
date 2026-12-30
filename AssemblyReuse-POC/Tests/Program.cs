@@ -55,11 +55,30 @@ try
     Check(db.Scan().Issues.Count==1 && db.Scan().Matches(a).Length==1,"Missing assembly flagged");
     File.Delete(path);
     Check(db.Scan().Issues.Count==2,"Orphan directory flagged");
+    var source=Path.Combine(root,"Skeleton files");
+    try { Master.Validate(source); throw new Exception("Expected missing folder error"); }
+    catch(DirectoryNotFoundException) { Check(!Directory.Exists(source),"Missing source is never created"); }
+    Directory.CreateDirectory(source);
+    var stem=Path.Combine(source,Master.Name);
+    File.WriteAllText(stem+".SLDASM","assembly");
+    try { Master.Validate(source); throw new Exception("Expected missing drawing error"); }
+    catch(FileNotFoundException e) { Check(e.FileName==stem+".SLDDRW","Missing drawing identified"); }
+    File.WriteAllText(stem+".SLDDRW","");
+    try { Master.Validate(source); throw new Exception("Expected empty drawing error"); }
+    catch(InvalidDataException) { Check(true,"Empty drawing rejected"); }
+    File.WriteAllText(stem+".SLDDRW","drawing");
+    Check(Master.Validate(source)==source && File.ReadAllText(stem+".SLDASM")=="assembly","Read source in place");
+    var part=Path.Combine(Directory.CreateDirectory(Path.Combine(source,"Parts")).FullName,"part.SLDPRT");
+    File.WriteAllText(part,"part");
+    Check(Master.ContainsFile(source,part),"Nested component accepted");
+    var outside=Path.Combine(source+" old","part.SLDPRT");
+    Directory.CreateDirectory(source+" old");
+    File.WriteAllText(outside,"another part");
+    Check(!Master.ContainsFile(source,outside),"External sibling rejected");
     if(args.Length>0)
     {
-        var extracted=Path.Combine(root,"Master");
-        Master.Extract(args[0],extracted);
-        Check(Directory.GetFiles(extracted).Length==27,"Original ZIP verified and extracted");
+        var actual=Master.Validate(args[0]);
+        Check(Master.ContainsFile(actual,Path.Combine(actual,Master.Name+".SLDASM")),"Supplied folder passes preflight");
     }
     Console.WriteLine($"{checks} checks passed.");
 }

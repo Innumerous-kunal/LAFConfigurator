@@ -2,9 +2,9 @@
 
 Run this standalone WPF project on Windows x64 with the .NET 10 SDK and SOLIDWORKS installed. It leaves the main configurator and PDM workflow separate.
 
-1. Close open SOLIDWORKS documents. Keep the original VLAF_Skeleton.zip handy. CAD binaries are excluded from Git.
+1. Close open SOLIDWORKS documents. Keep VLAF_Skeleton.SLDASM and VLAF_Skeleton.SLDDRW in D:\Projects\LAF\CAD\Skeleton files with their referenced models in that folder or its subfolders. CAD binaries are excluded from Git.
 2. Double-click **RunDemo.cmd**. For a custom installation, set the SwDir environment variable to the folder containing SolidWorks.Interop.sldworks.dll and SolidWorks.Interop.swconst.dll before launching.
-3. Enter WO-101, keep the sample values and click **Generate**. On a new configuration choose the original ZIP when prompted. The app verifies the archive and caches it under `%LOCALAPPDATA%\VLAF-Assembly-Reuse`.
+3. Enter WO-101, keep the sample values and click **Generate**. On a new configuration the app checks the skeleton folder automatically. Trial output stays under %LOCALAPPDATA%\VLAF-Assembly-Reuse.
 4. After a successful build, enter WO-102 with the same inputs. **Generate** must show VLAF-001 and stop. Review or copy manually outside the configurator. **Close** returns to the form.
 5. Change width by 1 mm. **Search** should find no record for the new values on a fresh trial. **Generate** should make a separate assembly. Inspect both assemblies and drawings, including their references and resulting dimensions, in SOLIDWORKS.
 6. **Configuration history** loads the selected inputs and clears the work order. Loading never creates a design.
@@ -17,10 +17,10 @@ In the local trial folder, Configurations holds one JSON per assembly, Generated
 
 ## CAD assumptions
 
-The original 27-file archive is extracted to a fresh temporary directory on each build. Pack and Go starts from VLAF_Skeleton.SLDDRW and must include VLAF_Skeleton.SLDASM. The trial does not use VLAF500.SLDDRW. Component basenames are retained to preserve equation references. Keep unrelated documents closed throughout generation and inspect one generated set at a time.
+Master.Folder in Master.cs sets the source location. Pack and Go starts from the read-only VLAF_Skeleton.SLDDRW and must include VLAF_Skeleton.SLDASM. The trial does not use VLAF500.SLDDRW. Component basenames are retained to preserve equation references. Keep unrelated documents closed throughout generation and inspect one generated set at a time.
 
 Expected assembly globals are workingwidth, workingdepth, workingheight, workingsurfaceheight (mm), airflowvelocity (FPM), airflowvolume (CFM), aircleanlinessclass (unitless). The last three use numeric values in the model's conventions. This trial assumes all seven are editable and independent. The app logs detected globals, stops on missing names or unresolved dependencies and checks equation text after reopening. Validate the mapping and drawing on the first Windows run. The trial does not perform full engineering range checks.
 
 ## Automated checks
 
-From this folder run `dotnet run --project Tests` for the catalog checks or `dotnet run --project Tests -- "C:\path\VLAF_Skeleton.zip"` to include archive verification. Tests use disposable files and a simulated CAD callback. They do not launch SOLIDWORKS.
+From this folder run `dotnet run --project Tests` for the catalog checks or `dotnet run --project Tests -- "D:\Projects\LAF\CAD\Skeleton files"` to check the two source files as well. Tests use disposable catalog records and a simulated CAD callback. They do not launch SOLIDWORKS.
