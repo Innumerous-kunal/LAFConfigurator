@@ -22,7 +22,7 @@
  </Window.Resources>
  <DockPanel>
   <Border DockPanel.Dock="Top" Background="#142D4E" Padding="26,18">
-   <StackPanel><TextBlock Foreground="#FF9933" FontSize="13" FontWeight="Bold">LAF CONFIGURATOR   /   LOCAL TRIAL</TextBlock>
+   <StackPanel><TextBlock Foreground="#FF9933" FontSize="13" FontWeight="Bold">LAF CONFIGURATOR   /   PDM TRIAL</TextBlock>
     <TextBlock Foreground="White" FontSize="25" FontWeight="SemiBold">Assembly reuse</TextBlock></StackPanel>
   </Border>
   <TextBlock DockPanel.Dock="Bottom" x:Name="Status" TextWrapping="Wrap" Margin="26,0,26,15"/>
@@ -55,8 +55,10 @@
     <DockPanel Margin="20">
      <TextBlock DockPanel.Dock="Top" x:Name="Summary" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,16"/>
      <Button DockPanel.Dock="Bottom" Click="CloseResults" HorizontalAlignment="Right">Close</Button>
+     <TextBlock DockPanel.Dock="Top" x:Name="Trace" TextWrapping="Wrap" Margin="0,0,0,10"/>
      <DataGrid x:Name="Matches">
       <DataGrid.Columns>
+       <DataGridTextColumn Header="Source" Binding="{Binding Origin}" Width="100"/>
        <DataGridTextColumn Header="Assembly" Binding="{Binding Code}" Width="120"/>
        <DataGridTextColumn Header="Work order" Binding="{Binding WorkOrder}" Width="140"/>
        <DataGridTextColumn Header="Assembly path" Binding="{Binding Assembly}" Width="SizeToCells"/>
@@ -72,6 +74,7 @@
      <TextBox DockPanel.Dock="Bottom" x:Name="Issues" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="115" VerticalScrollBarVisibility="Auto"/>
      <DataGrid x:Name="History">
       <DataGrid.Columns>
+       <DataGridTextColumn Header="Source" Binding="{Binding Origin}" Width="100"/>
        <DataGridTextColumn Header="Assembly" Binding="{Binding Code}" Width="105"/>
        <DataGridTextColumn Header="Work order" Binding="{Binding WorkOrder}" Width="115"/>
        <DataGridTextColumn Header="Width" Binding="{Binding Inputs.Width}" Width="75"/>
@@ -85,6 +88,20 @@
       </DataGrid.Columns>
      </DataGrid>
     </DockPanel>
+   </TabItem>
+   <TabItem Header="PDM setup">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+     <StackPanel Margin="22">
+      <TextBlock FontSize="19" FontWeight="SemiBold">Read-only vault search</TextBlock>
+      <TextBlock Margin="0,6,0,14" TextWrapping="Wrap">Use dedicated test folders in the local vault view. New designs stay in local staging.</TextBlock>
+      <TextBlock>Vault name</TextBlock><TextBox x:Name="VaultName"/>
+      <TextBlock>Configuration JSON folder</TextBlock><TextBox x:Name="JsonRoot"/>
+      <TextBlock>Generated assemblies folder</TextBlock><TextBox x:Name="AssemblyRoot"/>
+      <TextBlock>Local folder containing VLAF_Skeleton.SLDASM and its drawing</TextBlock><TextBox x:Name="SkeletonRoot"/>
+      <Button Click="Refresh" HorizontalAlignment="Left">Test connection and save settings</Button>
+      <TextBlock TextWrapping="Wrap" x:Name="Connection"/>
+     </StackPanel>
+    </ScrollViewer>
    </TabItem>
   </TabControl>
  </DockPanel>

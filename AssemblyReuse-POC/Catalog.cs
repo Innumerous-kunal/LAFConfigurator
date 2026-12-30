@@ -13,7 +13,7 @@ record Inputs(int Width, int Depth, int Height, int SurfaceHeight, int Velocity,
 }
 
 record Entry(int Schema, string Code, string WorkOrder, DateTimeOffset Created, Inputs Inputs);
-record Item(Entry Record, string Assembly)
+record Item(Entry Record, string Assembly, string Origin = "Local trial")
 {
     public string Code => Record.Code;
     public string WorkOrder => Record.WorkOrder;
@@ -22,7 +22,23 @@ record Item(Entry Record, string Assembly)
 }
 record Inventory(List<Item> Rows, List<string> Issues)
 {
-    public Item[] Matches(Inputs values) => Rows.Where(row => row.Inputs == values).ToArray();
+    public Item[] Matches(Inputs values, Action<string> report = null)
+    {
+        (string Name, Func<Inputs,int> Read)[] fields = [
+            ("Width", x=>x.Width), ("Depth", x=>x.Depth), ("Height", x=>x.Height),
+            ("Surface height", x=>x.SurfaceHeight), ("Velocity", x=>x.Velocity),
+            ("Volume", x=>x.Volume), ("Cleanliness", x=>x.Cleanliness)
+        ];
+        var candidates = Rows.ToList();
+        foreach (var field in fields)
+        {
+            if (candidates.Count == 0) break;
+            int expected = field.Read(values);
+            candidates.RemoveAll(row => field.Read(row.Inputs) != expected);
+            report?.Invoke($"{field.Name} {candidates.Count}");
+        }
+        return candidates.ToArray();
+    }
 }
 record Outcome(Item[] Matches, string Created);
 
@@ -35,13 +51,24 @@ class Catalog(string root)
     };
     public string Generated => Path.Combine(root, "Generated");
     public string Records => Path.Combine(root, "Configurations");
-    public Catalog() : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VLAF-Assembly-Reuse")) {}
+    public Catalog() : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VLAF-PDM-Trial")) {}
     public string Home => root;
     public void Log(string message)
     {
         Directory.CreateDirectory(root);
         File.AppendAllText(Path.Combine(root,"Generation.log"), $"{DateTimeOffset.Now:O} {message}{Environment.NewLine}");
     }
+    public static Entry ReadRecord(string path, byte[] json)
+    {
+        var entry = JsonSerializer.Deserialize<Entry>(json, Format);
+        if (entry?.Schema != 1 || entry.Inputs == null || string.IsNullOrWhiteSpace(entry.WorkOrder) ||
+            entry.Created == default || string.IsNullOrWhiteSpace(entry.Code) ||
+            !entry.Code.Equals(Path.GetFileNameWithoutExtension(path), StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Invalid schema, metadata or assembly code.");
+        entry.Inputs.Validate();
+        return entry;
+    }
+
     public Inventory Scan()
     {
         Directory.CreateDirectory(Generated);
@@ -51,12 +78,8 @@ class Catalog(string root)
         {
             try
             {
-                var entry = JsonSerializer.Deserialize<Entry>(File.ReadAllBytes(path), Format);
-                if (entry?.Schema != 1 || entry.Inputs == null || string.IsNullOrWhiteSpace(entry.WorkOrder) ||
-                    entry.Created == default || entry.Code == null || !Regex.IsMatch(entry.Code, @"\AVLAF-[0-9]{3,9}\z") ||
-                    entry.Code != Path.GetFileNameWithoutExtension(path))
-                    throw new InvalidDataException("Invalid schema, metadata or assembly code.");
-                entry.Inputs.Validate();
+                var entry = ReadRecord(path, File.ReadAllBytes(path));
+                if (!Regex.IsMatch(entry.Code, @"\AVLAF-[0-9]{3,9}\z")) throw new InvalidDataException("Invalid local code.");
                 var stem = Path.Combine(Generated, entry.Code, entry.Code);
                 foreach (var ext in new[]{".SLDASM",".SLDDRW"})
                     if (!File.Exists(stem+ext) || new FileInfo(stem+ext).Length == 0)
@@ -71,13 +94,14 @@ class Catalog(string root)
         return result;
     }
 
-    public Outcome Generate(Inputs inputs, string wo, Action<string,string> build)
+    public Outcome Generate(Inputs inputs, string wo, Action<string,string> build, Func<Inventory> search = null)
     {
         inputs.Validate();
         if (string.IsNullOrWhiteSpace(wo)) throw new InvalidDataException("Enter the work order number.");
         Directory.CreateDirectory(root);
+        Directory.CreateDirectory(Records);
         using var guard = File.Open(Path.Combine(root,"generation.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-        var inventory = Scan();
+        var inventory = search == null ? Scan() : search();
         if (inventory.Issues.Count > 0) throw new InvalidDataException("Generation blocked. Review history.\n"+string.Join("\n",inventory.Issues.Take(4)));
         var hits = inventory.Matches(inputs);
         if (hits.Length > 0)
@@ -90,7 +114,8 @@ class Catalog(string root)
         do {
             code = $"VLAF-{number++:D3}";
             folder = Path.Combine(Generated, code);
-        } while (Directory.Exists(folder) || File.Exists(folder));
+        } while (Directory.Exists(folder) || File.Exists(folder) ||
+                 inventory.Rows.Any(row=>row.Code.Equals(code,StringComparison.OrdinalIgnoreCase)));
         Log($"Building {code} for {wo}: {inputs}");
         Directory.CreateDirectory(folder);
         try

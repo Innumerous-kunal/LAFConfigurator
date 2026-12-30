@@ -9,7 +9,17 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>disable</Nullable>
     <SwDir Condition="'$(SwDir)' == ''">C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS</SwDir>
+    <PdmInteropDll Condition="'$(PdmInteropDll)'=='' And Exists('C:\Program Files\SOLIDWORKS PDM\EPDM.Interop.epdm.dll')">C:\Program Files\SOLIDWORKS PDM\EPDM.Interop.epdm.dll</PdmInteropDll>
+    <PdmInteropDll Condition="'$(PdmInteropDll)'==''">C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS PDM\EPDM.Interop.epdm.dll</PdmInteropDll>
+    <DefineConstants Condition="Exists('$(PdmInteropDll)')">$(DefineConstants);PDM</DefineConstants>
   </PropertyGroup>
+  <ItemGroup Condition="Exists('$(PdmInteropDll)')">
+    <Reference Include="EPDM.Interop.epdm">
+      <HintPath>$(PdmInteropDll)</HintPath>
+      <EmbedInteropTypes>false</EmbedInteropTypes>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
   <ItemGroup>
     <Compile Remove="Tests/**/*.cs" />
     <Reference Include="SolidWorks.Interop.sldworks;SolidWorks.Interop.swconst">
@@ -19,6 +29,7 @@
     </Reference>
   </ItemGroup>
   <Target Name="CheckSolidWorks" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(PdmInteropDll)') And '$(OfflineBuild)'!='true'" Text="Set PdmInteropDll to the installed EPDM.Interop.epdm.dll path." />
     <Error Condition="!Exists('$(SwDir)\SolidWorks.Interop.sldworks.dll') Or !Exists('$(SwDir)\SolidWorks.Interop.swconst.dll')" Text="Set SwDir to the SOLIDWORKS installation folder containing both sldworks and swconst interop DLLs. Checked $(SwDir)" />
   </Target>
 </Project>

@@ -6,19 +6,31 @@ namespace AssemblyTrial;
 
 public partial class Main : Window
 {
-    readonly Catalog db = new();
+    readonly Catalog app = new();
+    Catalog db;
     TextBox[] Fields => [W,D,H,Surface,Velocity,Volume,ClassValue];
     [STAThread] public static void MainEntry() => new Application().Run(new Main());
     public Main()
     {
         InitializeComponent();
-        SourcePath.Text=Master.AssemblyPath(Master.Folder);
+        db=app;
+        VaultSettings profile;
+        try { profile=VaultSettings.Load(app.Home) ?? throw new InvalidDataException("Empty settings"); }
+        catch(Exception e) { Error(e); profile=new("","","",Master.Folder); }
+        VaultName.Text=profile.Name;
+        JsonRoot.Text=profile.JsonFolder;
+        AssemblyRoot.Text=profile.Assemblies;
+        SkeletonRoot.Text=profile.Skeleton;
+        SourcePath.Text=profile.Skeleton;
         Reset(null,null);
         foreach(var field in Fields.Append(WO)) field.TextChanged += (_,_) => ClearResults();
-        Refresh(null,null);
+        foreach(var field in new[]{VaultName,JsonRoot,AssemblyRoot,SkeletonRoot})
+            field.TextChanged+=(_,_)=>{ ClearResults(); History.ItemsSource=null; Issues.Clear(); Connection.Text=""; SourcePath.Text=SkeletonRoot.Text; };
+        if(string.IsNullOrWhiteSpace(VaultName.Text)) Tabs.SelectedIndex=3;
     }
     void ClearResults()
     {
+        Trace.Text="";
         Matches.ItemsSource=null;
         Summary.Text="Run a search from Configuration.";
     }
@@ -41,12 +53,29 @@ public partial class Main : Window
         data.Validate();
         return data;
     }
-    Inventory Inspect()
+    VaultSettings Settings() => new(VaultName.Text.Trim(),JsonRoot.Text.Trim(),AssemblyRoot.Text.Trim(),SkeletonRoot.Text.Trim());
+    Inventory Scan(VaultSettings settings)
     {
-        var scan=db.Scan();
+        var reader=new PdmReader(settings.Name);
+        return new VaultSearch(reader).Scan(settings,db.Scan());
+    }
+    static Task<T> RunSta<T>(Func<T> action)
+    {
+        var done=new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread=new Thread(()=>
+        {
+            try { done.SetResult(action()); }
+            catch(Exception e) { done.SetException(e); }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return done.Task;
+    }
+    void Display(Inventory scan,VaultSettings settings)
+    {
         History.ItemsSource=scan.Rows;
-        Issues.Text=scan.Issues.Count==0 ? "Local records • "+db.Records : string.Join("\n",scan.Issues);
-        return scan;
+        Issues.Text=scan.Issues.Count==0 ? "Vault + local staging • "+db.Records : string.Join("\n",scan.Issues);
+        Connection.Text=Status.Text=$"{settings.Name}   |   {scan.Rows.Count} records including local staging   |   {scan.Issues.Count} issues";
     }
     void Error(Exception ex)
     {
@@ -54,10 +83,7 @@ public partial class Main : Window
         Status.Text="Stopped. See "+Path.Combine(db.Home,"Generation.log");
         MessageBox.Show(this,ex.Message,"Assembly reuse",MessageBoxButton.OK,MessageBoxImage.Warning);
     }
-    void Refresh(object sender,RoutedEventArgs args)
-    {
-        try { Inspect(); } catch(Exception e) { Error(e); }
-    }
+    async void Refresh(object sender,RoutedEventArgs args) => await Execute(false,false);
     void LoadInputs(object sender,RoutedEventArgs args)
     {
         if(History.SelectedItem is Item row) Fill(row.Inputs);
@@ -71,41 +97,50 @@ public partial class Main : Window
             $"{hits.Length} exact input match(es). Generation stopped. Review the assemblies manually for design changes.")
             +(incomplete?" Search incomplete. See Configuration history.":"");
         Tabs.SelectedIndex=1;
-        Status.Text=db.Home;
     }
-    void Search(object sender,RoutedEventArgs args)
-    {
-        ClearResults();
-        try { var scan=Inspect(); ShowHits(scan.Matches(Read()),scan.Issues.Count>0); }
-        catch(Exception e) { Error(e); }
-    }
-    async void Generate(object sender,RoutedEventArgs args)
+    async void Search(object sender,RoutedEventArgs args) => await Execute(true,false);
+    async void Generate(object sender,RoutedEventArgs args) => await Execute(true,true);
+
+    async Task Execute(bool search,bool generate)
     {
         Tabs.IsEnabled=false;
         ClearResults();
+        History.ItemsSource=null;
+        Issues.Clear();
+        Connection.Text="";
         try
         {
-            var input=Read();
+            var settings=Settings();
+            settings.Validate();
+            db=new Catalog(settings.Stage(app.Home));
+            var input=search ? Read() : null;
             var wo=WO.Text.Trim();
-            var scan=Inspect();
-            var hits=scan.Matches(input);
-            if(hits.Length>0) { ShowHits(hits,scan.Issues.Count>0); return; }
-            if(scan.Issues.Count>0) throw new InvalidDataException("Generation blocked. See Configuration history.\n"+scan.Issues[0]);
-            if(wo.Length==0) throw new InvalidDataException("Enter a work order.");
-            var source=Master.Validate(Master.Folder);
-            Status.Text="Generating local assembly. Leave SOLIDWORKS idle until complete.";
-            var done=new TaskCompletionSource<Outcome>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var worker=new Thread(()=>
+            Status.Text="Searching PDM and local staging…";
+            var scan=await RunSta(()=>Scan(settings));
+            settings.Save(app.Home);
+            Display(scan,settings);
+            if(!search) return;
+            var steps=new List<string>{"Start "+scan.Rows.Count};
+            var hits=scan.Matches(input,steps.Add);
+            Trace.Text=string.Join("  →  ",steps);
+            db.Log(settings.Name+" | "+Trace.Text);
+            if(!generate || hits.Length>0 || scan.Issues.Count>0)
             {
-                try { done.SetResult(db.Generate(input,wo,(folder,code)=>new Cad(db.Log).Build(source,folder,code,input))); }
-                catch(Exception e) { done.SetException(e); }
-            });
-            worker.SetApartmentState(ApartmentState.STA);
-            worker.Start();
-            var result=await done.Task;
-            Inspect();
-            if(result.Created==null) ShowHits(result.Matches);
-            else Status.Text="Saved assembly and drawing in "+result.Created;
+                ShowHits(hits,scan.Issues.Count>0);
+                return;
+            }
+            if(wo.Length==0) throw new InvalidDataException("Enter a work order.");
+            var source=Master.Validate(settings.Skeleton);
+            Status.Text="Rechecking the vault and generating locally. Leave SOLIDWORKS idle.";
+            var result=await RunSta(()=>db.Generate(input,wo,
+                (folder,code)=>new Cad(db.Log).Build(source,folder,code,input),()=>Scan(settings)));
+            if(result.Created==null) { Trace.Text="Match found during final check."; ShowHits(result.Matches); }
+            else
+            {
+                Status.Text="Local trial saved in "+result.Created;
+                History.ItemsSource=null;
+                Issues.Text="Refresh to include the latest local trial.";
+            }
         }
         catch(Exception e) { Error(e); }
         finally { Tabs.IsEnabled=true; }

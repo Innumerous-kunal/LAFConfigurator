@@ -25,6 +25,33 @@ try
     foreach(var changed in new[]{a with{Width=1201},a with{Depth=601},a with{Height=601},a with{SurfaceHeight=751},
         a with{Velocity=101},a with{Volume=801},a with{Cleanliness=6}})
         Check(db.Scan().Matches(changed).Length==0,"One input changed "+changed);
+    var settings=new VaultSettings("Trial",db.Records,db.Generated,root);
+    Check(settings.Stage(root)!=(settings with { Name="Other" }).Stage(root),"Separate staging per vault");
+    var reader=new TrialReader();
+    var pdm=new VaultSearch(reader);
+    Inventory Trial() => pdm.Scan(settings,new([],[]));
+    var trace=new List<string>();
+    var scanned=Trial();
+    Check(scanned.Issues.Count==0 && scanned.Rows.Count==2,"Vault JSON linked to assemblies");
+    Check(scanned.Matches(a,trace.Add).Single().Code=="VLAF-001" && trace.Count==7 && trace[0]=="Width 1","Continue through all fields for one candidate");
+    trace.Clear();
+    Check(scanned.Matches(a with{Depth=601},trace.Add).Length==0 && trace.Count==2,"Stop when last candidate eliminated");
+    Check(scanned.Rows.Count==2 && scanned.Matches(a).Length==1,"Candidates reset on each search");
+    var local=new Catalog(Path.Combine(root,"Empty"));
+    Check(local.Generate(a,"WO-300",Forbidden,Trial).Matches.Length==1,"Vault match stops CAD on final recheck");
+    reader.Locked=true;
+    try { local.Generate(a with{Width=1550},"WO-301",Forbidden,Trial); throw new Exception("Locked record accepted"); }
+    catch(InvalidDataException) { Check(true,"Locked JSON blocks generation"); }
+    reader.Locked=false;
+    reader.HideAssembly=true;
+    Check(Trial().Issues.Count>0,"Missing assembly blocks search completeness");
+    reader.HideAssembly=false;
+    reader.Fail=true;
+    try { local.Generate(a,"WO-302",Forbidden,Trial); throw new Exception("Offline vault accepted"); }
+    catch(IOException) { Check(true,"No local fallback when vault unavailable"); }
+    reader.Fail=false;
+    Check(pdm.Scan(settings,db.Scan()).Rows.Count==2,"Reconcile identical staged copies");
+    Check(local.Generate(a with{Width=1300},"WO-303",Fake,Trial).Created.EndsWith("VLAF-003"),"Skip existing vault codes during local generation");
     var path=Path.Combine(db.Records,"VLAF-001.json");
     var json=JsonNode.Parse(File.ReadAllText(path)).AsObject();
     var original=json["Inputs"];
@@ -101,3 +128,17 @@ try
     Console.WriteLine($"{checks} checks passed.");
 }
 finally { if(Directory.Exists(root)) Directory.Delete(root,true); }
+
+class TrialReader : IVaultReader
+{
+    public bool Locked,HideAssembly,Fail;
+    public IEnumerable<VaultFile> Find(string directory,string pattern)
+    {
+        if(Fail) throw new IOException("Simulated vault outage");
+        var json=pattern=="*.json";
+        if(!json && HideAssembly) return [];
+        return Directory.EnumerateFiles(directory, json ? "*.json" : "*.SLDASM", SearchOption.AllDirectories)
+            .Select((path,index)=>new VaultFile(path,index+1,1,json && Locked));
+    }
+    public byte[] ReadJson(VaultFile file)=>File.ReadAllBytes(file.Path);
+}

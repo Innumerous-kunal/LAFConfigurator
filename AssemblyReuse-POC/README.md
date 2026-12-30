@@ -1,26 +1,46 @@
-# VLAF assembly reuse trial
+# VLAF assembly reuse • PDM trial
 
-Run this standalone WPF project on Windows x64 with the .NET 10 SDK and SOLIDWORKS installed. It leaves the main configurator and PDM workflow separate.
+This branch runs the existing WPF demo against a SOLIDWORKS PDM Professional vault. Vault operations are read-only. A new design is staged locally, with a provisional VLAF number. The app does not add files, assign production numbers, check out, check in or run Copy Tree.
 
-1. Close open SOLIDWORKS documents. Keep VLAF_Skeleton.SLDASM and VLAF_Skeleton.SLDDRW in D:\Projects\LAF\CAD\Skeleton files. Referenced models may be in other accessible folders. Pack and Go copies them into the output. Missing sources and conflicting filenames block the copy. Generated models and drawings must resolve all references within the output folder. CAD binaries are excluded from Git.
-2. Double-click **RunDemo.cmd**. For a custom installation, set the SwDir environment variable to the folder containing SolidWorks.Interop.sldworks.dll and SolidWorks.Interop.swconst.dll before launching.
-3. Enter WO-101, keep the sample values and click **Generate**. On a new configuration the app checks the skeleton folder automatically. Trial output stays under %LOCALAPPDATA%\VLAF-Assembly-Reuse.
-4. After a successful build, enter WO-102 with the same inputs. **Generate** must show VLAF-001 and stop. Review or copy manually outside the configurator. **Close** returns to the form.
-5. Change width by 1 mm. **Search** should find no record for the new values on a fresh trial. **Generate** should make a separate assembly. Inspect both assemblies and drawings, including their references and resulting dimensions, in SOLIDWORKS.
-6. **Configuration history** loads the selected inputs and clears the work order. Loading never creates a design.
+## Start
 
-## Matching and files
+1. On Windows x64 install the .NET 10 SDK, SOLIDWORKS and PDM Professional client. Sign into the test vault view. Run **RunDemo.cmd**. For nonstandard installs set SwDir to the SOLIDWORKS folder and PdmInteropDll to the full path of EPDM.Interop.epdm.dll before launching.
+2. In **PDM setup** enter the vault name and full local view paths to the JSON and generated assembly folders. Choose dedicated trial folders below the vault root, with read access to all test records. Enter the local skeleton folder. If the skeleton is in PDM, get the latest CAD set in Explorer first.
+3. Select **Test connection and save settings**. Confirm the counts and paths in **Configuration history**. Settings under %LOCALAPPDATA%\VLAF-PDM-Trial contain paths and the vault name only. Authentication uses LoginAuto.
+4. Select a history row and **Load selected inputs**. Change the work order. **Generate** should return the matching assembly code and path, with candidate counts after each field. No SOLIDWORKS launch on a match. All further design decisions are manual.
+5. Change width by 1 mm and select **Search**. If there are no matches, **Generate** rechecks the search before making a local copy. Close all open SOLIDWORKS documents before generating. Confirm the copied models and drawings in SOLIDWORKS. The output path appears in the status line.
 
-Only version 1 records written in this trial's format are supported. Seven positive whole-number values are compared by value. Work order, code, date, file paths and JSON property order have no effect. Search reads local JSON and checks file presence without starting SOLIDWORKS. It does not establish physical identity, approved status, revision or engineering validity. Manual copies do not automatically get records. No RKEY, SQL server, PDM writes, automatic replacement or Copy Tree.
+## Test data
 
-In the local trial folder, Configurations holds one JSON per assembly, Generated holds separate code folders, and Generation.log records stages and errors. Missing files, unsupported JSON and orphaned output folders block generation. A failed run may leave a folder marked FAILED.txt for diagnostics without a published record. Correct the problem before retrying. Never use trial codes as production identifiers.
+Use the existing demo's schema 1 JSON format. For a known checked-in test assembly, the JSON filename, Code field and assembly basename must agree, including any leading zeros. For example, the following test record belongs in VLAF-006.json with VLAF-006.SLDASM in the assembly folder or its VLAF-006 subfolder. Use the actual inputs of the test assembly.
+
+```json
+{
+  "Schema": 1,
+  "Code": "VLAF-006",
+  "WorkOrder": "WO-101",
+  "Created": "2026-12-30T12:00:00Z",
+  "Inputs": {
+    "Width": 1200, "Depth": 600, "Height": 600, "SurfaceHeight": 750,
+    "Velocity": 100, "Volume": 800, "Cleanliness": 5
+  }
+}
+```
+
+## Search and limitations
+
+The app queries visible files recursively, retrieves checked-in JSON versions into temporary folders and removes those copies after reading. It reads the JSONs before filtering. Sequential elimination reduces comparisons, not PDM downloads. Work order and metadata are excluded. Each search starts fresh and stops at zero candidates. A single surviving record must still pass every field.
+
+Locked or missing records, ambiguous assembly names and invalid JSON block generation. The missing-JSON check applies to assemblies directly in the configured folder or in a same-named subfolder. Other nested assemblies can be components. The app cannot detect hidden records or guarantee simultaneous-user uniqueness. It uses filenames and JSON codes, without verifying data-card values, geometry or release state. Review matches manually.
+
+Local drafts are separated by vault and folder pair under Trials. History distinguishes staged rows from PDM assembly versions. A staged record is visible only on this computer. To test cross-machine discovery, a designer must separately register the assembly and corresponding JSON in the trial vault. Do not use the provisional number as a production code.
 
 ## CAD assumptions
 
-Master.Folder in Master.cs sets the source location. The trial opens VLAF_Skeleton.SLDASM normally and runs Pack and Go with VLAF_Skeleton.SLDDRW included. It closes the master without saving and applies equation changes to the generated copy. The trial does not use VLAF500.SLDDRW. Component basenames are retained to preserve equation references. Keep unrelated documents closed throughout generation and inspect one generated set at a time.
+The PDM setup tab selects the source location. The trial opens VLAF_Skeleton.SLDASM normally and runs Pack and Go with VLAF_Skeleton.SLDDRW included. It closes the master without saving and applies equation changes to the generated copy. The trial does not use VLAF500.SLDDRW. Component basenames are retained to preserve equation references. Keep unrelated documents closed throughout generation and inspect one generated set at a time.
 
 Expected assembly globals are workingwidth, workingdepth, workingheight, workingsurfaceheight (mm), airflowvelocity (FPM), airflowvolume (CFM), aircleanlinessclass (unitless). The last three use numeric values in the model's conventions. This trial assumes all seven are editable and independent. The app logs detected globals, stops on missing names or unresolved dependencies and checks equation text after reopening. Validate the mapping and drawing on the first Windows run. The trial does not perform full engineering range checks.
 
 ## Automated checks
 
-From this folder run `dotnet run --project Tests` for the catalog checks or `dotnet run --project Tests -- "D:\Projects\LAF\CAD\Skeleton files"` to check the two source files as well. Tests use disposable catalog records and a simulated CAD callback. They do not launch SOLIDWORKS.
+From this folder run `dotnet run --project Tests` for the catalog checks or `dotnet run --project Tests -- "D:\Projects\LAF\CAD\Skeleton files"` to check the two source files as well. Tests use disposable catalog records, a simulated vault and a simulated CAD callback. They do not launch SOLIDWORKS.

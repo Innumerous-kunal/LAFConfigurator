@@ -5,5 +5,5 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RollForward>Major</RollForward>
   </PropertyGroup>
-  <ItemGroup><Compile Include="../Catalog.cs" /><Compile Include="../Master.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../Catalog.cs" /><Compile Include="../Master.cs" /><Compile Include="../Vault.cs" /></ItemGroup>
 </Project>
