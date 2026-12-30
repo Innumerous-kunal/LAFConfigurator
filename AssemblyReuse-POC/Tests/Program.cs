@@ -75,6 +75,11 @@ try
     Directory.CreateDirectory(source+" old");
     File.WriteAllText(outside,"another part");
     Check(!Master.ContainsFile(source,outside),"External sibling rejected");
+    Check(Master.AssemblyPath(source)==stem+".SLDASM","Assembly is the source document");
+    Master.CheckPackList(source,[part,stem+".sldasm",stem+".slddrw"]);
+    Check(true,"Pack list contains master assembly and drawing");
+    try { Master.CheckPackList(source,[stem+".SLDASM", Path.Combine(source,"VLAF500.SLDDRW")]); throw new Exception("Wrong drawing accepted"); }
+    catch(InvalidDataException) { Check(true,"Unrelated drawing cannot replace the skeleton drawing"); }
     if(args.Length>0)
     {
         var actual=Master.Validate(args[0]);

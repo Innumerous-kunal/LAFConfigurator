@@ -43,16 +43,17 @@ class Cad(Action<string> log)
 
     void Pack(string source,string folder,string code)
     {
-        var master=Path.Combine(source,Master.Name);
-        var drawing=Open(master+".SLDDRW",true);
-        CheckReferences(drawing,source,master+".SLDASM");
-        var pg=drawing.Extension.GetPackAndGo();
+        var assembly=Open(Master.AssemblyPath(source),true);
+        CheckReferences(assembly,source);
+        var pg=assembly.Extension.GetPackAndGo();
+        pg.IncludeDrawings=true;
         pg.IncludeSuppressed=true;
         pg.IncludeToolboxComponents=true;
         pg.FlattenToSingleFolder=true;
         Require(pg.SetSaveToName(true,folder+Path.DirectorySeparatorChar),"Pack and Go destination refused.");
         Require(pg.GetDocumentNames(out object raw),"No Pack and Go source list.");
         var paths=((Array)raw).Cast<string>().ToArray();
+        Master.CheckPackList(source,paths);
         foreach(var path in paths)
             Require(Master.ContainsFile(source,path),"Unexpected Pack and Go source "+path);
         // Keep component basenames for assembly-level equation references.
@@ -60,11 +61,11 @@ class Cad(Action<string> log)
             ? code+Path.GetExtension(p) : Path.GetFileName(p))).ToArray();
         Require(dest.Distinct(StringComparer.OrdinalIgnoreCase).Count()==dest.Length,"Conflicting file names.");
         Require(pg.SetDocumentSaveToNames(dest),"Pack and Go rejected destination names.");
-        var status=(Array)drawing.Extension.SavePackAndGo(pg);
+        var status=(Array)assembly.Extension.SavePackAndGo(pg);
         Require(status!=null && status.Length==dest.Length,"Incomplete Pack and Go status.");
         for(int i=0;i<dest.Length;i++)
             Require(Convert.ToInt32(status.GetValue(i))==0 && File.Exists(dest[i]),"Pack and Go failed for "+dest[i]);
-        sw.CloseDoc(drawing.GetTitle());
+        sw.CloseDoc(assembly.GetTitle());
         Require(sw.GetDocumentCount()==0,"Close remaining master documents before retrying.");
     }
 

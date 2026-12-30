@@ -5,6 +5,17 @@ static class Master
     public const string Name = "VLAF_Skeleton";
     public const string Folder = @"D:\Projects\LAF\CAD\Skeleton files";
 
+    public static string AssemblyPath(string folder) => Path.Combine(folder, Name + ".SLDASM");
+
+    public static void CheckPackList(string folder, string[] paths)
+    {
+        string assembly = AssemblyPath(folder);
+        foreach (string required in new[] { assembly, Path.ChangeExtension(assembly, ".SLDDRW") })
+            if (!paths.Contains(required, StringComparer.OrdinalIgnoreCase))
+                throw new InvalidDataException("Pack and Go did not include " + required +
+                    ". Check the drawing reference and SOLIDWORKS drawing search folders.");
+    }
+
     public static string Validate(string folder)
     {
         string source = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));

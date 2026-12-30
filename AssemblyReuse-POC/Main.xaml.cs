@@ -12,7 +12,7 @@ public partial class Main : Window
     public Main()
     {
         InitializeComponent();
-        SourcePath.Text=Master.Folder;
+        SourcePath.Text=Master.AssemblyPath(Master.Folder);
         Reset(null,null);
         foreach(var field in Fields.Append(WO)) field.TextChanged += (_,_) => ClearResults();
         Refresh(null,null);
