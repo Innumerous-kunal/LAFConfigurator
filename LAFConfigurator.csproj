@@ -373,8 +373,6 @@
   <!-- PDM-only: compiled in only when the EPDM interop DLL is present on this machine. -->
   <ItemGroup Condition="'$(HasPdm)' == 'true'">
     <Compile Include="Services\PdmService.cs" />
-    <Compile Include="LAF-Reuse\ManufacturedReuse.cs" />
-    <Compile Include="LAF-Reuse\VaultListing.cs" />
     <!--
       EmbedInteropTypes must be FALSE for the EPDM interop: embedded (No-PIA)
       types cannot marshal EdmSelItem[] into the SAFEARRAY the batch utilities
