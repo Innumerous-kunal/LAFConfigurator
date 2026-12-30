@@ -2,7 +2,7 @@
 
 Run this standalone WPF project on Windows x64 with the .NET 10 SDK and SOLIDWORKS installed. It leaves the main configurator and PDM workflow separate.
 
-1. Close open SOLIDWORKS documents. Keep VLAF_Skeleton.SLDASM and VLAF_Skeleton.SLDDRW in D:\Projects\LAF\CAD\Skeleton files with their referenced models in that folder or its subfolders. CAD binaries are excluded from Git.
+1. Close open SOLIDWORKS documents. Keep VLAF_Skeleton.SLDASM and VLAF_Skeleton.SLDDRW in D:\Projects\LAF\CAD\Skeleton files. Referenced models may be in other accessible folders. Pack and Go copies them into the output. Missing sources and conflicting filenames block the copy. Generated models and drawings must resolve all references within the output folder. CAD binaries are excluded from Git.
 2. Double-click **RunDemo.cmd**. For a custom installation, set the SwDir environment variable to the folder containing SolidWorks.Interop.sldworks.dll and SolidWorks.Interop.swconst.dll before launching.
 3. Enter WO-101, keep the sample values and click **Generate**. On a new configuration the app checks the skeleton folder automatically. Trial output stays under %LOCALAPPDATA%\VLAF-Assembly-Reuse.
 4. After a successful build, enter WO-102 with the same inputs. **Generate** must show VLAF-001 and stop. Review or copy manually outside the configurator. **Close** returns to the form.

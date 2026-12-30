@@ -80,6 +80,19 @@ try
     Check(true,"Pack list contains master assembly and drawing");
     try { Master.CheckPackList(source,[stem+".SLDASM", Path.Combine(source,"VLAF500.SLDDRW")]); throw new Exception("Wrong drawing accepted"); }
     catch(InvalidDataException) { Check(true,"Unrelated drawing cannot replace the skeleton drawing"); }
+    var gauge=Path.Combine(root,"3D models","Magnehelic","Magnehelic 2001-LT.SLDPRT");
+    Directory.CreateDirectory(Path.GetDirectoryName(gauge));
+    File.WriteAllText(gauge,"gauge");
+    string[] sources=[stem+".SLDASM",stem+".SLDDRW",part,gauge];
+    var planned=Master.PlanPack(source,sources,folder,"VLAF-006");
+    Check(planned[3]==Path.Combine(folder,Path.GetFileName(gauge)),"Pack external gauge into generated folder");
+    Check(planned[0]==Path.Combine(folder,"VLAF-006.SLDASM") && planned[1]==Path.Combine(folder,"VLAF-006.SLDDRW"),"Rename master pair");
+    Check(!Master.ContainsFile(folder,gauge),"Generated assembly cannot retain external gauge link");
+    try { Master.PlanPack(source,[..sources,outside],folder,"VLAF-006"); throw new Exception("Duplicate basename accepted"); }
+    catch(InvalidDataException) { Check(true,"Prevent flattened filename collision"); }
+    File.Delete(gauge);
+    try { Master.PlanPack(source,sources,folder,"VLAF-006"); throw new Exception("Missing gauge accepted"); }
+    catch(FileNotFoundException e) { Check(e.FileName==gauge,"Report missing source by exact path"); }
     if(args.Length>0)
     {
         var actual=Master.Validate(args[0]);

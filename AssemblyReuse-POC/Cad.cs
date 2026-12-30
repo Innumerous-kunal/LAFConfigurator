@@ -22,7 +22,7 @@ class Cad(Action<string> log)
         var type=Same(Path.GetExtension(path),".SLDASM") ? swDocumentTypes_e.swDocASSEMBLY : swDocumentTypes_e.swDocDRAWING;
         sw.SetCurrentWorkingDirectory(Path.GetDirectoryName(path));
         var doc=sw.OpenDoc6(path,(int)type,flags,"",ref errors,ref warnings);
-        log($"Open errors {errors}, warnings {warnings}");
+        log($"Open errors {errors} ({(swFileLoadError_e)errors}), warnings {warnings} ({(swFileLoadWarning_e)warnings})");
         Require(doc!=null && errors==0 && Same(doc.GetPathName(),path),"Cannot open "+path+" (error "+errors+")");
         return doc;
     }
@@ -43,7 +43,7 @@ class Cad(Action<string> log)
     void Pack(string source,string folder,string code)
     {
         var assembly=Open(Master.AssemblyPath(source));
-        CheckReferences(assembly,source);
+        // Validate the resolved pack list here. Only generated documents require local references.
         var pg=assembly.Extension.GetPackAndGo();
         pg.IncludeDrawings=true;
         pg.IncludeSuppressed=true;
@@ -52,18 +52,15 @@ class Cad(Action<string> log)
         Require(pg.SetSaveToName(true,folder+Path.DirectorySeparatorChar),"Pack and Go destination refused.");
         Require(pg.GetDocumentNames(out object raw),"No Pack and Go source list.");
         var paths=((Array)raw).Cast<string>().ToArray();
-        Master.CheckPackList(source,paths);
-        foreach(var path in paths)
-            Require(Master.ContainsFile(source,path),"Unexpected Pack and Go source "+path);
-        // Keep component basenames for assembly-level equation references.
-        var dest=paths.Select(p=>Path.Combine(folder,Same(Path.GetFileNameWithoutExtension(p),Master.Name)
-            ? code+Path.GetExtension(p) : Path.GetFileName(p))).ToArray();
-        Require(dest.Distinct(StringComparer.OrdinalIgnoreCase).Count()==dest.Length,"Conflicting file names.");
+        var dest=Master.PlanPack(source,paths,folder,code);
+        for(int i=0;i<paths.Length;i++)
+            log($"Pack and Go: {paths[i]} -> {dest[i]}");
         Require(pg.SetDocumentSaveToNames(dest),"Pack and Go rejected destination names.");
         var status=(Array)assembly.Extension.SavePackAndGo(pg);
         Require(status!=null && status.Length==dest.Length,"Incomplete Pack and Go status.");
         for(int i=0;i<dest.Length;i++)
             Require(Convert.ToInt32(status.GetValue(i))==0 && File.Exists(dest[i]),"Pack and Go failed for "+dest[i]);
+        log($"Pack and Go completed: {dest.Length} files in {folder}");
         sw.CloseDoc(assembly.GetTitle());
         Require(sw.GetDocumentCount()==0,"Close remaining master documents before retrying.");
     }
