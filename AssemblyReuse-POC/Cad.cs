@@ -1,5 +1,4 @@
 using System.IO;
-using System.Text.RegularExpressions;
 using SolidWorks.Interop.sldworks;
 using SolidWorks.Interop.swconst;
 
@@ -7,8 +6,6 @@ using SolidWorks.Interop.swconst;
 class Cad(Action<string> log)
 {
     SldWorks sw;
-    static readonly string[] Names = ["workingwidth","workingdepth","workingheight","workingsurfaceheight",
-                                      "airflowvelocity","airflowvolume","aircleanlinessclass"];
     static void Require(bool ok,string message)
     {
         if (!ok) throw new InvalidOperationException(message);
@@ -27,7 +24,7 @@ class Cad(Action<string> log)
         return doc;
     }
 
-    void CheckReferences(ModelDoc2 doc,string folder,string required=null)
+    void CheckReferences(ModelDoc2 doc,string folder)
     {
         // SOLIDWORKS returns alternating display names and full paths, without read-only flags.
         var pairs=(Array)doc.Extension.GetDependencies(true,true,false,false,false);
@@ -36,16 +33,15 @@ class Cad(Action<string> log)
         foreach (var path in files)
             Require(Master.ContainsFile(folder,path),
                     "Missing or external reference in "+doc.GetTitle()+": "+path);
-        if(required!=null) Require(files.Any(p=>Same(p,required)),"Drawing does not reference "+required);
         log($"Verified {files.Length} dependencies for {doc.GetTitle()}");
     }
 
     void Pack(string source,string folder,string code)
     {
-        var assembly=Open(Master.AssemblyPath(source));
+        var assembly=Open(source);
         // Validate the resolved pack list here. Only generated documents require local references.
         var pg=assembly.Extension.GetPackAndGo();
-        pg.IncludeDrawings=true;
+        pg.IncludeDrawings=false;
         pg.IncludeSuppressed=true;
         pg.IncludeToolboxComponents=true;
         pg.FlattenToSingleFolder=true;
@@ -65,52 +61,9 @@ class Cad(Action<string> log)
         Require(sw.GetDocumentCount()==0,"Close remaining master documents before retrying.");
     }
 
-    void Equations(ModelDoc2 doc, Inputs input, bool write)
+    public void Build(string source,string folder,string code)
     {
-        var eq=doc.GetEquationMgr();
-        var values=input.Values();
-        var globals=Enumerable.Range(0,eq.GetCount()).Where(i=>eq.get_GlobalVariable(i))
-            .ToDictionary(i=>eq.get_Equation(i).Split('=')[0].Trim().Trim('"'),i=>i,StringComparer.OrdinalIgnoreCase);
-        log("Globals: "+string.Join(", ",globals.Keys));
-        var missing=Names.Where(n=>!globals.ContainsKey(n)).ToArray();
-        Require(missing.Length==0,"Missing globals: "+string.Join(", ",missing)+". See Generation.log for detected names.");
-        for(int i=0;i<Names.Length;i++)
-        {
-            int index=globals[Names[i]];
-            var lhs=eq.get_Equation(index).Split('=')[0].Trim();
-            string rhs=values[i]+(i<4?"mm":"");
-            if(write)
-            {
-                log(lhs+" = "+rhs);
-                eq.set_Equation(index,lhs+" = "+rhs);
-            }
-            else
-            {
-                var actual=Regex.Replace(eq.get_Equation(index).Split('=')[1],@"\s","");
-                Require(Same(actual,rhs) || (i<4 && actual==values[i].ToString() && doc.GetUnits() is int[] u && u[0]==(int)swLengthUnit_e.swMM),
-                    "Equation readback failed for "+lhs+" expected "+rhs+" found "+actual);
-            }
-        }
-        eq.EvaluateAll();
-        for(int i=0;i<eq.GetCount();i++)
-        {
-            var evaluated=eq.get_Value(i);
-            Require(eq.Status!=-1 && double.IsFinite(evaluated),"Unevaluated equation: "+eq.get_Equation(i));
-        }
-    }
-
-    void Save(ModelDoc2 doc)
-    {
-        int errors=0,warnings=0;
-        Require(doc.ForceRebuild3(false),"Rebuild failed for "+doc.GetTitle());
-        var ok=doc.Save3((int)swSaveAsOptions_e.swSaveAsOptions_Silent | (int)swSaveAsOptions_e.swSaveAsOptions_SaveReferenced,ref errors,ref warnings);
-        log($"Save {doc.GetTitle()} errors {errors}, warnings {warnings}");
-        Require(ok && errors==0,"Save failed for "+doc.GetTitle());
-    }
-
-    public void Build(string source,string folder,string code,Inputs input)
-    {
-        log("Skeleton folder "+source);
+        log("Pack-only master "+source);
         sw=(SldWorks)Activator.CreateInstance(Type.GetTypeFromProgID("SldWorks.Application",true));
         sw.Visible=true;
         Require(sw.GetDocumentCount()==0,"Use a SOLIDWORKS session with no documents open.");
@@ -121,19 +74,8 @@ class Cad(Action<string> log)
             var assembly=Path.Combine(folder,code+".SLDASM");
             var doc=Open(assembly);
             CheckReferences(doc,folder);
-            Equations(doc,input,true);
-            Save(doc);
             sw.CloseDoc(doc.GetTitle());
-            Require(sw.GetDocumentCount()==0,"Close remaining output documents and retry.");
-            doc=Open(assembly);
-            CheckReferences(doc,folder);
-            Equations(doc,input,false);
-            var drawing=Open(Path.Combine(folder,code+".SLDDRW"));
-            CheckReferences(drawing,folder,assembly);
-            Save(drawing);
-            CheckReferences(drawing,folder,assembly);
-            sw.CloseDoc(drawing.GetTitle());
-            sw.CloseDoc(doc.GetTitle());
+            log("Verified copy. No model edits or drawing updates.");
         }
         finally
         {

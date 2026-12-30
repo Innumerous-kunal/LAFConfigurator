@@ -30,8 +30,8 @@
    <TabItem Header="Configuration">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
      <StackPanel Margin="24,18">
-      <TextBlock FontSize="19" FontWeight="SemiBold">VLAF skeleton</TextBlock>
-      <TextBlock x:Name="SourcePath" FontSize="13" Margin="0,4,0,0" Foreground="#425C78"/>
+      <TextBlock FontSize="19" FontWeight="SemiBold">Pack and Go • JSON inputs only</TextBlock>
+      <TextBlock x:Name="SourcePath" TextWrapping="Wrap" FontSize="13" Margin="0,4,0,0" Foreground="#425C78"/>
       <TextBlock Margin="0,5,0,16">Generate checks the seven engineering inputs first. Work order is for tracking only.</TextBlock>
       <UniformGrid Columns="2">
        <StackPanel><TextBlock>Work order</TextBlock><TextBox x:Name="WO"/></StackPanel>
@@ -92,12 +92,12 @@
    <TabItem Header="PDM setup">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
      <StackPanel Margin="22">
-      <TextBlock FontSize="19" FontWeight="SemiBold">Read-only vault search</TextBlock>
-      <TextBlock Margin="0,6,0,14" TextWrapping="Wrap">Use dedicated test folders in the local vault view. New designs stay in local staging.</TextBlock>
+      <TextBlock FontSize="19" FontWeight="SemiBold">PDM assembly reuse trial</TextBlock>
+      <TextBlock Margin="0,6,0,14" TextWrapping="Wrap">New copies and JSON files are written to your local vault view. Check-in is manual.</TextBlock>
       <TextBlock>Vault name</TextBlock><TextBox x:Name="VaultName"/>
       <TextBlock>Configuration JSON folder</TextBlock><TextBox x:Name="JsonRoot"/>
       <TextBlock>Generated assemblies folder</TextBlock><TextBox x:Name="AssemblyRoot"/>
-      <TextBlock>Local folder containing VLAF_Skeleton.SLDASM and its drawing</TextBlock><TextBox x:Name="SkeletonRoot"/>
+      <TextBlock>Master assembly file (.SLDASM)</TextBlock><TextBox x:Name="SkeletonRoot"/>
       <Button Click="Refresh" HorizontalAlignment="Left">Test connection and save settings</Button>
       <TextBlock TextWrapping="Wrap" x:Name="Connection"/>
      </StackPanel>

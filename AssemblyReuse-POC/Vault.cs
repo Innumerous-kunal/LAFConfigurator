@@ -6,10 +6,11 @@ using EPDM.Interop.epdm;
 
 record VaultSettings(string Name, string JsonFolder, string Assemblies, string Skeleton)
 {
+    public static VaultSettings Default => new("INNUMAEOURS", Master.Json, Master.Output, Master.Assembly);
     public void Validate()
     {
         if (string.IsNullOrWhiteSpace(Name) || !Path.IsPathFullyQualified(JsonFolder) ||
-            !Path.IsPathFullyQualified(Assemblies) || !Path.IsPathFullyQualified(Skeleton))
+            !Path.IsPathFullyQualified(Assemblies) || !Path.IsPathFullyQualified(Skeleton) || !Skeleton.EndsWith(".SLDASM",StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Enter the vault name and full local paths on the PDM tab.");
     }
     public string Stage(string home)
@@ -22,14 +23,14 @@ record VaultSettings(string Name, string JsonFolder, string Assemblies, string S
     }
     public static VaultSettings Load(string home)
     {
-        string path=Path.Combine(home,"VaultSettings.json");
+        string path=Path.Combine(home,"PackOnlySettings.json");
         return File.Exists(path) ? JsonSerializer.Deserialize<VaultSettings>(File.ReadAllBytes(path))
-            : new("", "", "", Master.Folder);
+            : Default;
     }
     public void Save(string home)
     {
         Directory.CreateDirectory(home);
-        File.WriteAllBytes(Path.Combine(home,"VaultSettings.json"),JsonSerializer.SerializeToUtf8Bytes(this));
+        File.WriteAllBytes(Path.Combine(home,"PackOnlySettings.json"),JsonSerializer.SerializeToUtf8Bytes(this));
     }
 }
 
@@ -49,15 +50,16 @@ class VaultSearch(IVaultReader reader)
             throw new InvalidDataException("Checked out or unverified file: "+file.Path);
     }
 
-    public Inventory Scan(VaultSettings settings,Inventory local)
+    public Inventory Scan(VaultSettings settings,Inventory local,Catalog drafts=null)
     {
         settings.Validate();
         var vault=new Inventory([],[]);
-        var assemblies=reader.Find(settings.Assemblies,"*.sldasm")
+        var assemblies=reader.Find(settings.Assemblies,Catalog.Prefix+"*.sldasm")
+            .Where(x=>Catalog.IsTrial(x.Path) && !StringComparer.OrdinalIgnoreCase.Equals(x.Path,settings.Skeleton))
             .GroupBy(x=>Path.GetFileNameWithoutExtension(x.Path),StringComparer.OrdinalIgnoreCase)
             .ToDictionary(x=>x.Key,x=>x.ToArray(),StringComparer.OrdinalIgnoreCase);
         var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach(var file in reader.Find(settings.JsonFolder,"*.json"))
+        foreach(var file in reader.Find(settings.JsonFolder,Catalog.Prefix+"*.json").Where(x=>Catalog.IsTrial(x.Path)))
         {
             try
             {
@@ -75,6 +77,7 @@ class VaultSearch(IVaultReader reader)
             if(assemblies[code].Any(x=>StringComparer.OrdinalIgnoreCase.Equals(Path.GetFileName(Path.GetDirectoryName(x.Path)),code) ||
                 StringComparer.OrdinalIgnoreCase.Equals(Path.GetDirectoryName(x.Path),Path.TrimEndingDirectorySeparator(settings.Assemblies))))
                 vault.Issues.Add("Missing JSON for assembly "+code);
+        if(drafts!=null) local=drafts.Scan(seen);
         vault.Issues.AddRange(local.Issues);
         foreach(var item in local.Rows)
         {
@@ -100,7 +103,7 @@ class PdmReader : IVaultReader
     {
         var root=vault.GetFolderFromPath(directory);
         if(root==null || root.ID==vault.RootFolder.ID)
-            throw new InvalidOperationException("Choose a dedicated PDM trial subfolder: "+directory);
+            throw new InvalidOperationException("Choose a valid PDM subfolder: "+directory);
         IEdmSearch5 search=vault.CreateSearch();
         search.StartFolderID=root.ID;
         search.FindFiles=true;

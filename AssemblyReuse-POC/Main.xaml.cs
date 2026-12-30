@@ -16,7 +16,7 @@ public partial class Main : Window
         db=app;
         VaultSettings profile;
         try { profile=VaultSettings.Load(app.Home) ?? throw new InvalidDataException("Empty settings"); }
-        catch(Exception e) { Error(e); profile=new("","","",Master.Folder); }
+        catch(Exception e) { Error(e); profile=VaultSettings.Default; }
         VaultName.Text=profile.Name;
         JsonRoot.Text=profile.JsonFolder;
         AssemblyRoot.Text=profile.Assemblies;
@@ -57,7 +57,7 @@ public partial class Main : Window
     Inventory Scan(VaultSettings settings)
     {
         var reader=new PdmReader(settings.Name);
-        return new VaultSearch(reader).Scan(settings,db.Scan());
+        return new VaultSearch(reader).Scan(settings,new([],[]),db);
     }
     static Task<T> RunSta<T>(Func<T> action)
     {
@@ -74,8 +74,8 @@ public partial class Main : Window
     void Display(Inventory scan,VaultSettings settings)
     {
         History.ItemsSource=scan.Rows;
-        Issues.Text=scan.Issues.Count==0 ? "Vault + local staging • "+db.Records : string.Join("\n",scan.Issues);
-        Connection.Text=Status.Text=$"{settings.Name}   |   {scan.Rows.Count} records including local staging   |   {scan.Issues.Count} issues";
+        Issues.Text=scan.Issues.Count==0 ? "JSON folder • "+db.Records : string.Join("\n",scan.Issues);
+        Connection.Text=Status.Text=$"{settings.Name}   |   {scan.Rows.Count} records including local drafts   |   {scan.Issues.Count} issues";
     }
     void Error(Exception ex)
     {
@@ -112,10 +112,10 @@ public partial class Main : Window
         {
             var settings=Settings();
             settings.Validate();
-            db=new Catalog(settings.Stage(app.Home));
+            db=new Catalog(settings.Stage(app.Home),settings);
             var input=search ? Read() : null;
             var wo=WO.Text.Trim();
-            Status.Text="Searching PDM and local staging…";
+            Status.Text="Searching PDM and local drafts…";
             var scan=await RunSta(()=>Scan(settings));
             settings.Save(app.Home);
             Display(scan,settings);
@@ -131,15 +131,15 @@ public partial class Main : Window
             }
             if(wo.Length==0) throw new InvalidDataException("Enter a work order.");
             var source=Master.Validate(settings.Skeleton);
-            Status.Text="Rechecking the vault and generating locally. Leave SOLIDWORKS idle.";
+            Status.Text="Rechecking PDM before Pack and Go. Leave SOLIDWORKS idle.";
             var result=await RunSta(()=>db.Generate(input,wo,
-                (folder,code)=>new Cad(db.Log).Build(source,folder,code,input),()=>Scan(settings)));
+                (folder,code)=>new Cad(db.Log).Build(source,folder,code),()=>Scan(settings)));
             if(result.Created==null) { Trace.Text="Match found during final check."; ShowHits(result.Matches); }
             else
             {
-                Status.Text="Local trial saved in "+result.Created;
+                Status.Text="Pack and Go complete. Review and check in manually. "+result.Created+" • JSON "+Path.Combine(db.Records,Path.GetFileName(result.Created)+".json");
                 History.ItemsSource=null;
-                Issues.Text="Refresh to include the latest local trial.";
+                Issues.Text="Refresh to include the new draft.";
             }
         }
         catch(Exception e) { Error(e); }

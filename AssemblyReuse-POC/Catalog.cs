@@ -1,7 +1,6 @@
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Text.RegularExpressions;
 
 record Inputs(int Width, int Depth, int Height, int SurfaceHeight, int Velocity, int Volume, int Cleanliness)
 {
@@ -42,15 +41,17 @@ record Inventory(List<Item> Rows, List<string> Issues)
 }
 record Outcome(Item[] Matches, string Created);
 
-class Catalog(string root)
+class Catalog(string root, VaultSettings settings=null)
 {
     static readonly JsonSerializerOptions Format = new()
     {
         WriteIndented = true, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         RespectRequiredConstructorParameters = true, AllowDuplicateProperties = false
     };
-    public string Generated => Path.Combine(root, "Generated");
-    public string Records => Path.Combine(root, "Configurations");
+    public const string Prefix = "VLAF-POC-";
+    public static bool IsTrial(string path) => Path.GetFileName(path).StartsWith(Prefix,StringComparison.OrdinalIgnoreCase);
+    public string Generated => settings?.Assemblies ?? Path.Combine(root, "Generated");
+    public string Records => settings?.JsonFolder ?? Path.Combine(root, "Configurations");
     public Catalog() : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VLAF-PDM-Trial")) {}
     public string Home => root;
     public void Log(string message)
@@ -69,28 +70,42 @@ class Catalog(string root)
         return entry;
     }
 
-    public Inventory Scan()
+    void CheckFolders()
     {
-        Directory.CreateDirectory(Generated);
-        Directory.CreateDirectory(Records);
-        Inventory result = new([], []);
-        foreach (var path in Directory.EnumerateFiles(Records, "*.json").OrderDescending())
+        if(settings==null)
         {
+            Directory.CreateDirectory(Generated);
+            Directory.CreateDirectory(Records);
+        }
+        else if(!Directory.Exists(Generated) || !Directory.Exists(Records))
+            throw new DirectoryNotFoundException("Open both output folders in the local PDM view before running the trial.");
+    }
+    public Inventory Scan(ISet<string> registered=null)
+    {
+        CheckFolders();
+        Inventory result = new([], []);
+        // Never treat an arbitrary cached vault file as an unpublished local design.
+        var markers = settings==null ? Directory.EnumerateFiles(Records,Prefix+"*.json")
+            : Directory.Exists(root) ? Directory.EnumerateFiles(root,Prefix+"*.draft") : Array.Empty<string>();
+        foreach(var marker in markers.OrderDescending())
+        {
+            var code=Path.GetFileNameWithoutExtension(marker);
+            if(registered?.Contains(code)==true) continue;
+            var path=Path.Combine(Records,code+".json");
             try
             {
-                var entry = ReadRecord(path, File.ReadAllBytes(path));
-                if (!Regex.IsMatch(entry.Code, @"\AVLAF-[0-9]{3,9}\z")) throw new InvalidDataException("Invalid local code.");
-                var stem = Path.Combine(Generated, entry.Code, entry.Code);
-                foreach (var ext in new[]{".SLDASM",".SLDDRW"})
-                    if (!File.Exists(stem+ext) || new FileInfo(stem+ext).Length == 0)
-                        throw new InvalidDataException("Missing or empty " + stem + ext);
-                result.Rows.Add(new(entry, stem + ".SLDASM"));
+                var entry=ReadRecord(path,File.ReadAllBytes(path));
+                var assembly=Path.Combine(Generated,code,code+".SLDASM");
+                if (!File.Exists(assembly) || new FileInfo(assembly).Length==0)
+                    throw new InvalidDataException("Missing or empty "+assembly);
+                result.Rows.Add(new(entry,assembly,"Local draft"));
             }
-            catch (Exception e) { result.Issues.Add(Path.GetFileName(path)+" — "+e.Message); }
+            catch(Exception e) { result.Issues.Add(Path.GetFileName(path)+" — "+e.Message); }
         }
-        foreach (var dir in Directory.EnumerateDirectories(Generated,"VLAF-*"))
-            if (!File.Exists(Path.Combine(Records, Path.GetFileName(dir)+".json")) && !File.Exists(Path.Combine(dir,"FAILED.txt")))
-                result.Issues.Add("Unrecorded assembly folder " + dir);
+        if(settings==null)
+            foreach (var dir in Directory.EnumerateDirectories(Generated,Prefix+"*"))
+                if (!File.Exists(Path.Combine(Records,Path.GetFileName(dir)+".json")) && !File.Exists(Path.Combine(root,Path.GetFileName(dir)+".failed")))
+                    result.Issues.Add("Unrecorded assembly folder " + dir);
         return result;
     }
 
@@ -99,7 +114,7 @@ class Catalog(string root)
         inputs.Validate();
         if (string.IsNullOrWhiteSpace(wo)) throw new InvalidDataException("Enter the work order number.");
         Directory.CreateDirectory(root);
-        Directory.CreateDirectory(Records);
+        CheckFolders();
         using var guard = File.Open(Path.Combine(root,"generation.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         var inventory = search == null ? Scan() : search();
         if (inventory.Issues.Count > 0) throw new InvalidDataException("Generation blocked. Review history.\n"+string.Join("\n",inventory.Issues.Take(4)));
@@ -112,24 +127,26 @@ class Catalog(string root)
         int number = 1;
         string code, folder;
         do {
-            code = $"VLAF-{number++:D3}";
+            code = settings==null ? $"{Prefix}{number++:D3}" : Prefix+Guid.NewGuid().ToString("N")[..12].ToUpperInvariant();
             folder = Path.Combine(Generated, code);
-        } while (Directory.Exists(folder) || File.Exists(folder) ||
+        } while (Directory.Exists(folder) || File.Exists(folder) || File.Exists(Path.Combine(Records,code+".json")) ||
                  inventory.Rows.Any(row=>row.Code.Equals(code,StringComparison.OrdinalIgnoreCase)));
         Log($"Building {code} for {wo}: {inputs}");
         Directory.CreateDirectory(folder);
         try
         {
             build(folder,code);
-            foreach (var ext in new[]{".SLDASM",".SLDDRW"})
-                if (new FileInfo(Path.Combine(folder,code+ext)).Length == 0) throw new IOException("Empty output "+ext);
+            if (new FileInfo(Path.Combine(folder,code+".SLDASM")).Length == 0) throw new IOException("Empty assembly");
             var path = Path.Combine(Records,code+".json");
-            File.WriteAllBytes(path+".tmp",JsonSerializer.SerializeToUtf8Bytes(new Entry(1,code,wo.Trim(),DateTimeOffset.UtcNow,inputs),Format));
+            using(var temp=new FileStream(path+".tmp",FileMode.CreateNew,FileAccess.Write,FileShare.None))
+                JsonSerializer.Serialize(temp,new Entry(1,code,wo.Trim(),DateTimeOffset.UtcNow,inputs),Format);
             File.Move(path+".tmp",path);
+            File.WriteAllText(Path.Combine(root,code+".draft"),path);
         }
         catch(Exception e)
         {
-            File.WriteAllText(Path.Combine(folder,"FAILED.txt"),e.ToString());
+            Log(e.ToString());
+            File.WriteAllText(Path.Combine(root,code+".failed"),"Incomplete Pack and Go");
             throw;
         }
         Log("Saved "+code);

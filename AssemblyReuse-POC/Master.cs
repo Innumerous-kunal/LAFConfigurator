@@ -2,18 +2,14 @@ using System.IO;
 
 static class Master
 {
-    public const string Name = "VLAF_Skeleton";
-    public const string Folder = @"D:\Projects\LAF\CAD\Skeleton files";
+    public const string Output = @"C:\Innumaeours\01-STANDARD\WASHING MACHINE\Output Folder";
+    public const string Assembly = Output + @"\WO-99\changeparts\10ml (sr1)\201019100022622.SLDASM";
+    public const string Json = Output + @"\01-WO Database\WO Configuration loader";
 
-    public static string AssemblyPath(string folder) => Path.Combine(folder, Name + ".SLDASM");
-
-    public static void CheckPackList(string folder, string[] paths)
+    public static void CheckPackList(string assembly, string[] paths)
     {
-        string assembly = AssemblyPath(folder);
-        foreach (string required in new[] { assembly, Path.ChangeExtension(assembly, ".SLDDRW") })
-            if (!paths.Contains(required, StringComparer.OrdinalIgnoreCase))
-                throw new InvalidDataException("Pack and Go did not include " + required +
-                    ". Check the drawing reference and SOLIDWORKS drawing search folders.");
+        if (!paths.Contains(assembly, StringComparer.OrdinalIgnoreCase))
+            throw new InvalidDataException("Pack and Go omitted the selected master: " + assembly);
     }
 
     // The master can reference purchased components in other CAD libraries.
@@ -21,7 +17,7 @@ static class Master
     public static string[] PlanPack(string source, string[] paths, string folder, string code)
     {
         CheckPackList(source, paths);
-        var assembly = AssemblyPath(source);
+        var assembly = source;
         var drawing = Path.ChangeExtension(assembly, ".SLDDRW");
         var destinations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var result = new List<string>();
@@ -41,19 +37,13 @@ static class Master
         return result.ToArray();
     }
 
-    public static string Validate(string folder)
+    public static string Validate(string path)
     {
-        string source = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
-        if (!Directory.Exists(source))
-            throw new DirectoryNotFoundException("Skeleton folder unavailable: " + source);
-        foreach (var ext in new[]{".SLDASM", ".SLDDRW"})
-        {
-            string path = Path.Combine(source, Name + ext);
-            if (!File.Exists(path)) throw new FileNotFoundException("Missing skeleton file: " + path, path);
-            using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            if (stream.Length == 0) throw new InvalidDataException("Empty skeleton file: " + path);
-        }
-        return source;
+        if (!Path.IsPathFullyQualified(path) || !Path.GetExtension(path).Equals(".SLDASM",StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Select the full path to the master assembly.");
+        if (!File.Exists(path)) throw new FileNotFoundException("Get the master and its references in the local PDM view: " + path, path);
+        if (new FileInfo(path).Length==0) throw new InvalidDataException("Empty master: "+path);
+        return Path.GetFullPath(path);
     }
 
     public static bool ContainsFile(string folder, string path)
